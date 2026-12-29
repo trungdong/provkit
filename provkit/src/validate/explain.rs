@@ -621,14 +621,14 @@ impl<'c, 'a> Explainer<'c, 'a> {
         let given = |end: End| end.given_by.map(|n| self.giver_in(n, node));
         let (first, second) = match (given(into), given(out)) {
             (Some(first), Some(second)) => (first, second),
-            (Some(giver), None) | (None, Some(giver)) => (giver, giver),
+            (Some(one), None) | (None, Some(one)) => (one, one),
             (None, None) => {
                 let found = near.get(&node).copied().or_else(|| {
                     let witness = self.witnesses.events.get(&node);
                     witness.copied().flatten()
                 });
-                let giver = found.unwrap_or(Giver::Inherited);
-                (giver, giver)
+                let one = found.unwrap_or(Giver::Inherited);
+                (one, one)
             }
         };
         let a = self.event(draft, node, first, into.term);

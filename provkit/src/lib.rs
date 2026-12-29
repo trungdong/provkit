@@ -51,6 +51,9 @@
 //!   [Python `prov`](https://github.com/trungdong/prov)
 //!   3.3.1 also reads, which that file lists.
 //!
+//! [`validate`] checks a document against PROV-CONSTRAINTS and explains each
+//! failure.
+//!
 //! [CONFORMANCE.md](https://github.com/trungdong/provkit/blob/main/CONFORMANCE.md)
 //! in the repository lists where provkit departs from the PROV
 //! Recommendations, where it differs from `prov` 3.3.1 and from

@@ -56,7 +56,7 @@ fn the_named_statements_cause_the_failure_and_each_is_needed() {
                 continue;
             }
             seen.insert(failure.rule);
-            assert!(!failure.statements.is_empty());
+            assert_ne!(failure.statements.len(), 0);
             let named = |n: usize| failure.statements.contains(&n);
             let broken = |part: &Document| {
                 let failures = unlimited().validate(part).failures;
@@ -149,6 +149,20 @@ fn the_order_of_statements_does_not_change_the_answer() {
         {
             assert_eq!(numbers(&a), numbers(&b), "seed {seed}");
         }
+    }
+}
+
+#[test]
+fn the_limit_does_not_change_the_answer() {
+    for (seed, document) in documents(18_000..20_000) {
+        let whole = unlimited().validate(&document);
+        let one = Validator::new().max_failures(1).validate(&document);
+        assert_eq!(
+            one.failures.len(),
+            whole.failures.len().min(1),
+            "seed {seed}"
+        );
+        assert_eq!(one.truncated, whole.failures.len() > 1, "seed {seed}");
     }
 }
 
@@ -306,5 +320,5 @@ fn agrees_with_another_validator() {
     for (seed, answer, report, line) in differ.iter().take(3) {
         eprintln!("seed {seed}\n{line}\ntheirs {answer}\nours {report}\n");
     }
-    assert!(differ.is_empty());
+    assert_eq!(differ.len(), 0);
 }

@@ -85,11 +85,12 @@ impl fmt::Display for ReportText<'_> {
         if failures.is_empty() {
             return f.write_str("valid");
         }
-        let (more, plural) = match (self.report.truncated, failures.len()) {
-            (true, _) => ("at least ", "s"),
-            (false, 1) => ("", ""),
-            (false, _) => ("", "s"),
+        let more = if self.report.truncated {
+            "at least "
+        } else {
+            ""
         };
+        let plural = if failures.len() == 1 { "" } else { "s" };
         write!(f, "invalid: {more}{} problem{plural}", failures.len())?;
         for (i, failure) in failures.iter().enumerate() {
             write!(f, "\n\n{}. {}", i + 1, failure.display(self.document))?;
@@ -113,13 +114,15 @@ impl fmt::Display for FailureText<'_> {
                 write!(f, "\n   In bundle {}.", writer.name(&bundle.id))?;
             }
         }
-        write!(
-            f,
-            "\n   Rule: {}, {} <{}>",
+        write!(f, "\n   Rule: {}", failure.rule)?;
+        // The rules of PROV-LINKS have no number, only the name.
+        if !matches!(
             failure.rule,
-            failure.rule.name(),
-            failure.rule.url()
-        )?;
+            Rule::MentionSpecialization | Rule::UniqueMention
+        ) {
+            write!(f, ", {}", failure.rule.name())?;
+        }
+        write!(f, " <{}>", failure.rule.url())?;
         let chain = writer.chain(failure);
         if !chain.is_empty() {
             f.write_str("\n   Why:")?;
@@ -309,8 +312,8 @@ impl<'a> Writer<'a> {
     fn message(&self, failure: &Failure) -> String {
         match &failure.cause {
             Cause::MissingArgument { kind, argument } => format!(
-                "A {} statement leaves out its {}, which it has to give.",
-                kind.name(),
+                "{} leaves out its {}, which it has to give.",
+                capital(&article(*kind)),
                 argument.local_name()
             ),
             Cause::Conflict {

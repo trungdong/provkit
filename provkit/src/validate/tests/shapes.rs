@@ -7,6 +7,8 @@ use crate::{
     Attributes, Bundle, Document, Formal, FormalAttr as F, Kind, Namespaces, QName, Record,
 };
 
+/// The name with number `i`, as an argument of [`record`].
+#[allow(clippy::unnecessary_wraps)]
 fn n(prefix: &str, i: usize) -> Option<QName> {
     Some(ex(&format!("{prefix}{i}")))
 }
@@ -28,14 +30,13 @@ fn top(records: Vec<Record>) -> Document {
     }
 }
 
-/// Every shape with its name and whether it is valid, each with about `size`
-/// statements.
-pub(super) fn all(size: usize) -> Vec<(&'static str, bool, Box<dyn Fn() -> Document>)> {
-    fn shape(
-        name: &'static str,
-        valid: bool,
-        build: impl Fn() -> Vec<Record> + 'static,
-    ) -> (&'static str, bool, Box<dyn Fn() -> Document>) {
+/// A name, whether the document is valid, and what builds it.
+pub(super) type Shape = (&'static str, bool, Box<dyn Fn() -> Document>);
+
+/// Every shape, each with about `size` statements.
+#[allow(clippy::too_many_lines)]
+pub(super) fn all(size: usize) -> Vec<Shape> {
+    fn shape(name: &'static str, valid: bool, build: impl Fn() -> Vec<Record> + 'static) -> Shape {
         (name, valid, Box::new(move || top(build())))
     }
     let mut shapes =
@@ -174,12 +175,12 @@ pub(super) fn all(size: usize) -> Vec<(&'static str, bool, Box<dyn Fn() -> Docum
             ),
             shape("ring of derivations", false, move || {
                 (0..size)
-                    .map(|i| match i % 2 {
-                        0 => record(Kind::Entity, n("e", i), vec![]),
-                        _ => {
-                            let next = n("e", (i + 1) % size);
-                            record(Kind::Derivation, None, vec![next, n("e", i - 1)])
+                    .map(|i| {
+                        if i % 2 == 0 {
+                            return record(Kind::Entity, n("e", i), vec![]);
                         }
+                        let next = n("e", (i + 1) % size);
+                        record(Kind::Derivation, None, vec![next, n("e", i - 1)])
                     })
                     .collect()
             }),

@@ -195,7 +195,7 @@ pub(super) fn document(seed: u64, most: usize) -> Document {
         .unwrap();
     document.records = style.records(&mut random, most);
     if random.chance(10) {
-        for _ in 0..1 + random.below(3) {
+        for _ in 0..=random.below(3) {
             document.bundles.push(Bundle {
                 id: ex(random.pick(&["b1", "b2", "b3", "b4"])),
                 namespaces: Namespaces::new(),

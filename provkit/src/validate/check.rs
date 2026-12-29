@@ -433,7 +433,8 @@ impl<'a> Check<'a> {
             let there = bits & role != 0 || (order.is_specialization() && bits & PASSES != 0);
             there.then(|| self.first_node[at(class)] + (node_bits(bits) & (role - 1)).count_ones())
         };
-        if !self.complete && !(decides(order.from.role) && decides(order.to.role)) {
+        let decisive = decides(order.from.role) && decides(order.to.role);
+        if !decisive && !self.complete {
             return;
         }
         if let (Some(from), Some(to)) = (node(&order.from), node(&order.to)) {

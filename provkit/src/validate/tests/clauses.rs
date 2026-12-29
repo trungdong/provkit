@@ -15,6 +15,10 @@ fn read(body: &str) -> Document {
     provn::read_with(&text, provn::Profile::Default).unwrap_or_else(|e| panic!("{body}: {e}"))
 }
 
+fn repeated(times: usize, one: impl Fn(usize) -> String) -> String {
+    (0..times).map(one).collect()
+}
+
 fn validated(body: &str) -> Report {
     unlimited().validate(&read(body))
 }
@@ -480,6 +484,7 @@ fn constraint_22_objects_have_one_description() {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn constraint_23_relations_have_one_description() {
     for (one, others) in [
         (
@@ -1001,9 +1006,7 @@ fn constraint_56_an_empty_collection_has_no_member() {
     invalid(&[56], &format!("{empty} hadMember(ex:c, ex:e)"));
     invalid(
         &[56],
-        &format!(
-            "hadMember(ex:c, ex:e) entity(ex:c) entity(ex:c, [ex:k=1, prov:type='prov:EmptyCollection'])"
-        ),
+        "hadMember(ex:c, ex:e) entity(ex:c) entity(ex:c, [ex:k=1, prov:type='prov:EmptyCollection'])",
     );
     valid(&format!("{empty} hadMember(ex:d, ex:c)"));
     valid("entity(ex:c, [prov:type='prov:Collection']) hadMember(ex:c, ex:e)");
@@ -1072,11 +1075,8 @@ fn prov_links_a_mention_is_a_specialization_and_the_only_one() {
 
 #[test]
 fn all_independent_failures_are_reported_up_to_the_limit() {
-    let body: String = (0..30)
-        .map(|i| {
-            format!("entity(ex:e{i}) wasDerivedFrom(ex:e{i}, ex:e{i}) activity(ex:x{i}) entity(ex:x{i}) ")
-        })
-        .collect();
+    let one = "entity(ex:eN) wasDerivedFrom(ex:eN, ex:eN) activity(ex:xN) entity(ex:xN) ";
+    let body = repeated(30, |i| one.replace('N', &i.to_string()));
     let document = read(&body);
     let report = unlimited().validate(&document);
     assert_eq!(report.failures.len(), 60);
@@ -1165,14 +1165,10 @@ fn the_text_names_rules_statements_and_prefixes() {
 
 #[test]
 fn long_explanations_are_shortened() {
-    let ring: String = (0..60)
-        .map(|i| {
-            format!(
-                "entity(ex:e{i}) wasDerivedFrom(ex:e{}, ex:e{i}) ",
-                (i + 1) % 60
-            )
-        })
-        .collect();
+    let ring = repeated(60, |i| {
+        let next = (i + 1) % 60;
+        format!("entity(ex:e{i}) wasDerivedFrom(ex:e{next}, ex:e{i}) ")
+    });
     let document = read(&ring);
     let report = unlimited().validate(&document);
     assert_eq!(report.failures[0].statements.len(), 120);
