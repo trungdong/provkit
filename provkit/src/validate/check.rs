@@ -442,6 +442,12 @@ impl<'a> Check<'a> {
         }
     }
 
+    /// The constraints behind all edges of the event graph.
+    #[cfg(test)]
+    pub(super) fn orders(&self) -> Vec<Order> {
+        self.edges.iter().map(|&edge| self.order(edge)).collect()
+    }
+
     /// The constraint behind an edge.
     pub(super) fn order(&self, edge: Edge) -> Order {
         if edge.which >= LIFE_OF_ACTIVITY {

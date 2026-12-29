@@ -1,5 +1,7 @@
 //! Tests of the validator.
 
+#[cfg(feature = "provn")]
+mod clauses;
 mod random;
 mod shapes;
 
