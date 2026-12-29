@@ -66,7 +66,7 @@ structure Model.Fixes (M : Model D) (g : Term → D) : Prop where
   const : ∀ c, g (.const c) = M.const c
   ph : g .ph = M.ph
 
-structure Model.Hom (M : Model D) (g : Term → D) (I : Inst) : Prop extends M.Fixes g where
+structure Model.Morph (M : Model D) (g : Term → D) (I : Inst) : Prop extends M.Fixes g where
   stmt : ∀ s ∈ I, M.stmt s.rel (s.args.map g)
   attr : ∀ s ∈ I, ∀ a ∈ s.attrs, M.attr s.rel (s.args.map g) a
 
@@ -104,8 +104,8 @@ theorem fires_has {I : Inst} {nonPh hyps θ A} (h : Fires I nonPh hyps θ A) {x 
   obtain ⟨s, hs, -, ha, -⟩ := h.2 p hp
   exact ⟨s, hs, by rw [ha]; exact List.mem_map.2 ⟨_, hx, rfl⟩⟩
 
-theorem fires_hom {M : Model D} {g : Term → D} {I : Inst} {nonPh hyps θ A}
-    (h : Fires I nonPh hyps θ A) (hg : M.Hom g I) (hn : M.NonPh g I)
+theorem fires_morph {M : Model D} {g : Term → D} {I : Inst} {nonPh hyps θ A}
+    (h : Fires I nonPh hyps θ A) (hg : M.Morph g I) (hn : M.NonPh g I)
     (hc : ∀ x ∈ nonPh, x ∈ patVars hyps) :
     M.Fires nonPh hyps (fun x => g (θ x)) (· ∈ A) := by
   refine ⟨fun x hx he => h.1 x hx (hn _ (fires_has h (hc x hx)) he), fun p hp => ?_⟩
@@ -237,8 +237,8 @@ theorem map_app_absorb {g : Term → D} {S : Subst} (h : ∀ x, g (S.app x) = g 
   simp only [List.map_map]
   exact List.map_congr_left fun x _ => h x
 
-theorem Model.Hom.subst {M : Model D} {g : Term → D} {I : Inst} (hg : M.Hom g I) {S : Subst}
-    (h : ∀ x, g (S.app x) = g x) : M.Hom g (S.inst I) := by
+theorem Model.Morph.subst {M : Model D} {g : Term → D} {I : Inst} (hg : M.Morph g I) {S : Subst}
+    (h : ∀ x, g (S.app x) = g x) : M.Morph g (S.inst I) := by
   refine { toFixes := hg.toFixes, stmt := ?_, attr := ?_ }
   · intro s hs
     obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hs
@@ -281,14 +281,14 @@ theorem zip_map_eq {g : Term → D} : ∀ {as bs : List Term}, as.map g = bs.map
 carries on `g`. -/
 structure Carries (M : Model D) (g : Term → D) (I : Inst) (ρ : Subst) (g' : Term → D) (N : Inst) :
     Prop where
-  hom : M.Hom g' N
+  morph : M.Morph g' N
   nonPh : M.NonPh g' N
   sub : ∀ s ∈ I, ∃ s' ∈ N, s'.rel = s.rel ∧ s'.args = s.args.map ρ.app ∧ ∀ a ∈ s.attrs, a ∈ s'.attrs
   agree : ∀ t, I.Has t → g' (ρ.app t) = g t
 
-theorem carries_refl {M : Model D} {g : Term → D} {I : Inst} (hg : M.Hom g I) (hn : M.NonPh g I) :
+theorem carries_refl {M : Model D} {g : Term → D} {I : Inst} (hg : M.Morph g I) (hn : M.NonPh g I) :
     Carries M g I Subst.id g I where
-  hom := hg
+  morph := hg
   nonPh := hn
   sub s hs := ⟨s, hs, rfl, by simp [show Subst.id.app = id from funext Subst.app_id], fun _ h => h⟩
   agree t _ := by rw [Subst.app_id]
@@ -296,7 +296,7 @@ theorem carries_refl {M : Model D} {g : Term → D} {I : Inst} (hg : M.Hom g I) 
 theorem Carries.trans {M : Model D} {g g' g'' : Term → D} {I J K : Inst} {ρ σ : Subst}
     (h1 : Carries M g I ρ g' J) (h2 : Carries M g' J σ g'' K) :
     Carries M g I (σ.comp ρ) g'' K where
-  hom := h2.hom
+  morph := h2.morph
   nonPh := h2.nonPh
   sub s hs := by
     obtain ⟨s1, hs1, r1, a1, t1⟩ := h1.sub s hs
@@ -311,12 +311,12 @@ theorem Carries.trans {M : Model D} {g g' g'' : Term → D} {I J K : Inst} {ρ �
     exact ⟨s1, hs1, by rw [a1]; exact List.mem_map.2 ⟨t, ht, rfl⟩⟩
 
 theorem step_carries {M : Model D} (hM : M.Sat true) {g : Term → D} {I J : Inst}
-    (hg : M.Hom g I) (hn : M.NonPh g I) (h : Step I J) : ∃ ρ g', Carries M g I ρ g' J := by
+    (hg : M.Morph g I) (hn : M.NonPh g I) (h : Step I J) : ∃ ρ g', Carries M g I ρ g' J := by
   cases h with
   | infer r hr θ θ' A fires new fresh =>
     obtain ⟨hθ', f, hf1, hf2⟩ := fresh
     obtain ⟨η, hη1, hη2, hη3⟩ :=
-      hM.inferences r hr _ _ (fires_hom fires hg hn (nonPh_closed r hr))
+      hM.inferences r hr _ _ (fires_morph fires hg hn (nonPh_closed r hr))
     classical
     let new? : Nat → Option String := fun n =>
       (patVars r.concl).find? fun x => decide (x ∉ patVars r.hyps ∧ f x = n)
@@ -368,7 +368,7 @@ theorem step_carries {M : Model D} (hM : M.Sat true) {g : Term → D} {I J : Ins
       | v x =>
         simp only [PTerm.inst, PTerm.eval, Function.comp]
         exact hval x (mem_patVars.2 ⟨c, hc, hp⟩)
-    refine ⟨Subst.id, g', { hom := { toFixes := hfix, stmt := ?_, attr := ?_ }, nonPh := ?_, sub := ?_, agree := ?_ }⟩
+    refine ⟨Subst.id, g', { morph := { toFixes := hfix, stmt := ?_, attr := ?_ }, nonPh := ?_, sub := ?_, agree := ?_ }⟩
     · intro s hs
       rcases List.mem_append.1 hs with hs | hs
       · rw [show s.args.map g' = s.args.map g from
@@ -411,7 +411,7 @@ theorem step_carries {M : Model D} (hM : M.Sat true) {g : Term → D} {I J : Ins
     · intro t ht
       rw [Subst.app_id]; exact hold t ht
   | unique r hr θ A fires ne S hS =>
-    have he := hM.uniqueness r hr _ _ (fires_hom fires hg hn (by simp))
+    have he := hM.uniqueness r hr _ _ (fires_morph fires hg hn (by simp))
     have h := unify_absorb hS he
     exact ⟨S, g, ⟨hg.subst h, hn.subst h,
       fun s hs => ⟨S.stmt s, List.mem_map.2 ⟨s, hs, rfl⟩, rfl, rfl, fun _ h => h⟩,
@@ -470,21 +470,21 @@ theorem step_carries {M : Model D} (hM : M.Sat true) {g : Term → D} {I J : Ins
             fun _ h => h⟩
 
 theorem steps_carries {M : Model D} (hM : M.Sat true) {g : Term → D} {I J : Inst}
-    (hg : M.Hom g I) (hn : M.NonPh g I) (h : Steps I J) : ∃ ρ g', Carries M g I ρ g' J := by
+    (hg : M.Morph g I) (hn : M.NonPh g I) (h : Steps I J) : ∃ ρ g', Carries M g I ρ g' J := by
   induction h with
   | refl => exact ⟨_, _, carries_refl hg hn⟩
   | tail _ hs ih =>
     obtain ⟨ρ, g', h1⟩ := ih
-    obtain ⟨σ, g'', h2⟩ := step_carries hM h1.hom h1.nonPh hs
+    obtain ⟨σ, g'', h2⟩ := step_carries hM h1.morph h1.nonPh hs
     exact ⟨_, _, h1.trans h2⟩
 
 /-- Normalization cannot fail when the instance maps into a model of the rules. -/
 theorem not_fails {M : Model D} {b : Bool} (hM : M.Sat b) {g : Term → D} {I : Inst}
-    (hg : M.Hom g I) (hn : M.NonPh g I) : ¬ Fails I := by
+    (hg : M.Morph g I) (hn : M.NonPh g I) : ¬ Fails I := by
   intro h
   cases h with
   | unique r hr θ A fires hS =>
-    have he := hM.uniqueness r hr _ _ (fires_hom fires hg hn (by simp))
+    have he := hM.uniqueness r hr _ _ (fires_morph fires hg hn (by simp))
     obtain ⟨S, h⟩ := unify_some hg.toFixes he
     rw [hS] at h; cases h
   | merge r hr id as bs A B I' occ hS =>

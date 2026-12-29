@@ -295,7 +295,7 @@ variable {D : Type} [DecidableEq D] {M : Model D} {b : Bool} {f : Term → D}
 
 omit [DecidableEq D] in
 /-- `generated` is right: these entities have a generation in every model. -/
-theorem occurs_generated (hS : M.Sat b) (hf : M.Hom f B) {e : Term}
+theorem occurs_generated (hS : M.Sat b) (hf : M.Morph f B) {e : Term}
     (h : e ∈ generated B) : M.Occurs (.gen (f e)) := by
   have X := hS.shallow
   rcases mem_generated.1 h with h | ⟨⟨r, args, A⟩, hs, h⟩
@@ -341,7 +341,7 @@ theorem Near.settle [DecidableEq D] {m : Node D} {e : Term} (h : Near M f m (.ge
   · exact h1.tail (s := false) ⟨⟨_, _, h3, by simp [stmtEdges]⟩, h2, ho⟩
 
 /-- **If the fast graph has a strict edge on a cycle, so has every model.** -/
-theorem cycle_of_fast (hS : M.Sat b) (hf : M.Hom f B)
+theorem cycle_of_fast (hS : M.Sat b) (hf : M.Morph f B)
     (hn : ∀ args, B.In .wasDerivedFrom args → ∀ x ∈ args, f x = M.ph → x = .ph)
     (h : (fastGraph B).StrictCycle) : M.collapsed.StrictCycle := by
   have X := hS.shallow

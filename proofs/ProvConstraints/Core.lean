@@ -166,7 +166,7 @@ theorem not_unify_ph {l : List (Term × Term)} {S : Subst} (h : unifyAll l = som
 theorem equations_nonPh {B : Inst} (hB : ∀ s ∈ B, WF s) {S : Subst}
     (h : unifyAll (equations B) = some S) : ∀ p ∈ equations B, p.1 ≠ .ph ∧ p.2 ≠ .ph := by
   intro p hp
-  obtain ⟨s, hs, t, ht, hpe, hne⟩ := mem_equations.1 hp
+  obtain ⟨s, hs, t, ht, hpE, hne⟩ := mem_equations.1 hp
   -- every pair of equal position that differs is an equation
   have key : s.rel = t.rel → s.rel ∈ Spec.keyRelations → s.args.head? = t.args.head? →
       ∀ q ∈ s.args.zip t.args, q.1 ≠ q.2 → q ∈ equations B := by
@@ -178,15 +178,15 @@ theorem equations_nonPh {B : Inst} (hB : ∀ s ∈ B, WF s) {S : Subst}
   have bad := fun q hq => not_unify_ph h (p := q) hq
   have hws := hB s hs
   have hwt := hB t ht
-  have hmem := pairEquations_mem p hpe
+  have hmem := pairEquations_mem p hpE
   by_cases h1 : s.rel ≠ .wasDerivedFrom ∧ s.rel ≠ .wasAssociatedWith ∧
       t.rel ≠ .wasDerivedFrom ∧ t.rel ≠ .wasAssociatedWith
   · exact ⟨(hws.nonPh h1.1 h1.2.1).2 _ hmem.1, (hwt.nonPh h1.2.2.1 h1.2.2.2).2 _ hmem.2⟩
   · -- the statements are two derivations or two associations
     have hz : s.rel = t.rel ∧ s.rel ∈ Spec.keyRelations ∧ s.args.head? = t.args.head? ∧
         p ∈ s.args.zip t.args := by
-      unfold pairEquations at hpe
-      rcases List.mem_append.1 hpe with h' | h'
+      unfold pairEquations at hpE
+      rcases List.mem_append.1 hpE with h' | h'
       · split at h'
         · rename_i hc; exact ⟨hc.1, hc.2.1, hc.2.2, h'⟩
         · simp at h'
@@ -204,7 +204,7 @@ theorem equations_nonPh {B : Inst} (hB : ∀ s ∈ B, WF s) {S : Subst}
       simp only [List.zip_cons_cons, List.zip_nil_left, List.mem_cons, List.not_mem_nil, or_false]
         at key hz
       -- the activities are both given or both left out
-      have haa : a = .ph ↔ a' = .ph := by
+      have haA : a = .ph ↔ a' = .ph := by
         constructor
         · intro e
           apply Classical.byContradiction; intro e'
@@ -214,7 +214,7 @@ theorem equations_nonPh {B : Inst} (hB : ∀ s ∈ B, WF s) {S : Subst}
           exact (bad _ (key (a, a') (by simp) (fun h => e' (Eq.trans h e)))).2 ⟨e, n4, e'⟩
       have hb := bad p hp
       by_cases e : a = .ph
-      · have e' := haa.1 e
+      · have e' := haA.1 e
         obtain ⟨m1, m2⟩ := n5 e
         obtain ⟨m1', m2'⟩ := n5' e'
         have : ∀ q : Term × Term, q ∈ equations B → ¬ q.1.isVar → ¬ q.2.isVar →
@@ -230,7 +230,7 @@ theorem equations_nonPh {B : Inst} (hB : ∀ s ∈ B, WF s) {S : Subst}
         · exact this _ hp n4 n4' hne
         · exact this _ hp m1 m1' hne
         · exact this _ hp m2 m2' hne
-      · have e' := fun h => e (haa.2 h)
+      · have e' := fun h => e (haA.2 h)
         rcases hz with rfl | rfl | rfl | rfl | rfl | rfl
         · exact ⟨n1, n1'⟩
         · exact ⟨n2, n2'⟩
@@ -413,9 +413,9 @@ theorem ready_of_merged {E B : Inst} (hE : ∀ s ∈ E, WF s) (h : mergeAll (cor
 /-! ## The added statements hold in every model -/
 
 /-- A homomorphism of the expanded instance extends to what the fast method adds. -/
-theorem core_hom {M : Model D} {b : Bool} (hM : M.Sat b) {E : Inst} (hE : ∀ s ∈ E, WF s)
-    {ρ : Term → D} (hρ : M.Hom ρ E) (hn : M.NonPh ρ E) :
-    ∃ g, M.Hom g (core E) ∧ ∀ t, E.Has t → g t = ρ t := by
+theorem core_morph {M : Model D} {b : Bool} (hM : M.Sat b) {E : Inst} (hE : ∀ s ∈ E, WF s)
+    {ρ : Term → D} (hρ : M.Morph ρ E) (hn : M.NonPh ρ E) :
+    ∃ g, M.Morph g (core E) ∧ ∀ t, E.Has t → g t = ρ t := by
   have X := hM.shallow
   -- extend over the derivations, one after the other
   have ext : ∀ (I : Inst) (n : Nat) (g : Term → D), (∀ s ∈ I, s ∈ E) → E.bound ≤ n → M.Fixes g →
@@ -476,7 +476,7 @@ theorem core_hom {M : Model D} {b : Bool} (hM : M.Sat b) {E : Inst} (hE : ∀ s 
       · exact skip
   obtain ⟨g, hf, ha, -, hd⟩ := ext E E.bound ρ (fun _ h => h) (Nat.le_refl _) hρ.toFixes
     (fun _ _ => rfl)
-  have hC : M.Hom g (E ++ derivationEvents E.bound E) := by
+  have hC : M.Morph g (E ++ derivationEvents E.bound E) := by
     refine ⟨hf, ?_, ?_⟩
     · intro s hs
       rcases List.mem_append.1 hs with hs | hs

@@ -413,10 +413,10 @@ theorem eventGraph_modelOf (N : Inst) : (modelOf N).eventGraph = eventGraph N :=
     exact ⟨r, hr, θ, [], fires_modelOf (hcl r hr) hf, h⟩
   · rintro ⟨r, hr, θ, A, hf, h⟩
     have hc : ∀ r ∈ Spec.orderings, ∀ x ∈ r.nonPh, x ∈ patVars r.hyps := by decide
-    have hom : (modelOf N).Hom id N :=
+    have morph : (modelOf N).Morph id N :=
       { const := fun _ => rfl, ph := rfl,
         stmt := fun s hs => ⟨s, hs, rfl, by simp⟩, attr := fun s hs a ha => ⟨s, hs, rfl, by simp, ha⟩ }
-    exact ⟨r, hr, θ, _, fires_hom hf hom (fun _ _ h => h) (hc r hr), h⟩
+    exact ⟨r, hr, θ, _, fires_morph hf morph (fun _ _ h => h) (hc r hr), h⟩
 
 /-- The collapsed graph of an instance. -/
 def collapsedGraph (N : Inst) : Graph (Node Term) := (modelOf N).collapsed

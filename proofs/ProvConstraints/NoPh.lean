@@ -398,8 +398,8 @@ theorem shape_of_wf {s : Stmt} (h : WF s) : Shape (fun _ => False) s := by
 
 /-- **A normal form of a well-formed instance is a homomorphic image in which only the placeholder
 becomes the placeholder.** -/
-theorem steps_hom {E N : Inst} (hE : ∀ s ∈ E, WF s) (h : Steps E N) :
-    ∃ g : Term → Term, (modelOf N).Hom g E ∧ (modelOf N).NonPh g E := by
+theorem steps_morph {E N : Inst} (hE : ∀ s ∈ E, WF s) (h : Steps E N) :
+    ∃ g : Term → Term, (modelOf N).Morph g E ∧ (modelOf N).NonPh g E := by
   have : ∃ V ρ, Kept E N V ρ := by
     induction h with
     | refl =>

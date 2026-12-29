@@ -188,7 +188,7 @@ def expand (I : Inst) : Inst := expandFrom I.bound I
 /-- "IF hyp1 and ... and hypk THEN there exists a1 and ... and am such that concl1 and ... and
 concln." The existential variables are the variables of `concl` that are not in `hyps`. -/
 structure Inference where
-  /-- Variables that "cannot be placeholders -". -/
+  /-- Variables that the rule says are not placeholders. -/
   nonPh : List String := []
   hyps : List Pat
   concl : List Pat
@@ -422,7 +422,7 @@ end Spec
 
 /-! ## Normalization (sections 2.4, 6.1 and 7.1) -/
 
-/-- "whose entire conclusion does not already hold (for some y1,...,ym)": some assignment `θ'`
+/-- "the entire conclusion does not already hold (for some y1,...,ym)": some assignment `θ'`
 that agrees with `θ` on the variables of the hypotheses makes every conclusion a statement of the
 instance, with at least the attributes asked for. -/
 def Inference.ConclusionHolds (r : Inference) (I : Inst) (θ : String → Term) (A : List Attr) : Prop :=

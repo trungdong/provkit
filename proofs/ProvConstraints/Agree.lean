@@ -17,8 +17,8 @@ theorem map_app_inst {S : Subst} {B : Inst} {s : Stmt} (h : s ∈ B) : S.stmt s 
   List.mem_map.2 ⟨s, h, rfl⟩
 
 /-- When merging succeeds, the instance maps into the saturated model. -/
-theorem hom_saturation {E B : Inst} {S : Subst} (hS : Merged (core E) B S) (hn : S.NonPh) :
-    (saturation B).Hom (fun t => .b (S.app t)) E ∧ (saturation B).NonPh (fun t => .b (S.app t)) E := by
+theorem morph_saturation {E B : Inst} {S : Subst} (hS : Merged (core E) B S) (hn : S.NonPh) :
+    (saturation B).Morph (fun t => .b (S.app t)) E ∧ (saturation B).NonPh (fun t => .b (S.app t)) E := by
   have hE : ∀ s ∈ E, S.stmt s ∈ B := fun s hs => by
     rw [hS.eq]
     exact map_app_inst (List.mem_append_left _ (List.mem_append_left _ hs))
@@ -43,15 +43,15 @@ theorem merge_some {I B : Inst} (hw : wellFormed I = true)
         ∀ t u, (expand I).Has t → (expand I).Has u → (ρ.app t = ρ.app u ↔ S.app t = S.app u) := by
   obtain ⟨S, hS, hn, hr⟩ := ready_of_merged (wellFormed_expand hw) hB
   have hM := saturation_sat hr
-  obtain ⟨hg, hgn⟩ := hom_saturation hS hn
+  obtain ⟨hg, hgn⟩ := morph_saturation hS hn
   constructor
   · intro J hJ
     obtain ⟨_, _, hc⟩ := steps_carries hM hg hgn hJ
-    exact not_fails hM hc.hom hc.nonPh
+    exact not_fails hM hc.morph hc.nonPh
   · refine ⟨S, hS.eq, fun N hN => ?_⟩
     obtain ⟨ρ, g', hc⟩ := steps_carries hM hg hgn hN.1
     have hNn : Normal N := hN.2
-    have h1 : (modelOf N).Hom ρ.app (expand I) := by
+    have h1 : (modelOf N).Morph ρ.app (expand I) := by
       refine ⟨⟨fun _ => rfl, rfl⟩, ?_, ?_⟩
       · intro s hs
         obtain ⟨s', h1, h2, h3, -⟩ := hc.sub s hs
@@ -63,9 +63,9 @@ theorem merge_some {I B : Inst} (hw : wellFormed I = true)
       intro t ht he
       have he : ρ.app t = .ph := he
       have := hc.agree t ht
-      rw [he, hc.hom.ph] at this
+      rw [he, hc.morph.ph] at this
       exact hgn t ht this.symm
-    obtain ⟨h, hh, ha⟩ := core_hom (normal_sat hNn) (wellFormed_expand hw) h1 h2
+    obtain ⟨h, hh, ha⟩ := core_morph (normal_sat hNn) (wellFormed_expand hw) h1 h2
     refine ⟨ρ, hc.sub, fun t u ht hu => ⟨fun e => ?_, fun e => ?_⟩⟩
     · have h3 := hc.agree t ht
       rw [e, hc.agree u hu] at h3
@@ -79,19 +79,19 @@ theorem merge_none {I : Inst} (hw : wellFormed I = true)
     (hB : mergeAll (core (expand I)) = none) : ¬ ∃ N, NormalFormOf I N := by
   rintro ⟨N, hN⟩
   have hNn : Normal N := hN.2
-  obtain ⟨g, hg, hn⟩ := steps_hom (wellFormed_expand hw) hN.1
-  obtain ⟨_, hh, -⟩ := core_hom (normal_sat hNn) (wellFormed_expand hw) hg hn
+  obtain ⟨g, hg, hn⟩ := steps_morph (wellFormed_expand hw) hN.1
+  obtain ⟨_, hh, -⟩ := core_morph (normal_sat hNn) (wellFormed_expand hw) hg hn
   exact mergeAll_none hB (normal_sat hNn) hh
 
 /-- The merged statements map into every normal form, and no argument of a derivation becomes a
 placeholder. -/
-theorem merged_hom {I B N : Inst} {S : Subst} (hw : wellFormed I = true)
+theorem merged_morph {I B N : Inst} {S : Subst} (hw : wellFormed I = true)
     (hS : Merged (core (expand I)) B S) (hN : NormalFormOf I N) :
-    ∃ h : Term → Term, (modelOf N).Hom h B ∧
+    ∃ h : Term → Term, (modelOf N).Morph h B ∧
       ∀ args, B.In .wasDerivedFrom args → ∀ x ∈ args, h x = .ph → x = .ph := by
   have hNn : Normal N := hN.2
-  obtain ⟨g, hg, hn⟩ := steps_hom (wellFormed_expand hw) hN.1
-  obtain ⟨h, hh, ha⟩ := core_hom (normal_sat hNn) (wellFormed_expand hw) hg hn
+  obtain ⟨g, hg, hn⟩ := steps_morph (wellFormed_expand hw) hN.1
+  obtain ⟨h, hh, ha⟩ := core_morph (normal_sat hNn) (wellFormed_expand hw) hg hn
   have ab := hS.absorb (normal_sat hNn) hh
   refine ⟨h, by rw [hS.eq]; exact hh.subst ab, ?_⟩
   rintro args ⟨A, hm⟩ x hx he
@@ -120,11 +120,11 @@ theorem fast_iff_checks {I N : Inst} (hw : wellFormed I = true) (hN : NormalForm
     rw [this, failures_iff hr]
     constructor
     · intro h
-      obtain ⟨hg, hgn⟩ := hom_saturation hS hn
+      obtain ⟨hg, hgn⟩ := morph_saturation hS hn
       obtain ⟨_, _, hc⟩ := steps_carries (saturation_sat hr) hg hgn hN.1
-      exact checks_of_passes hc.hom hc.nonPh (passes_saturation hr h)
+      exact checks_of_passes hc.morph hc.nonPh (passes_saturation hr h)
     · intro h
-      obtain ⟨h', hh, hd⟩ := merged_hom hw hS hN
+      obtain ⟨h', hh, hd⟩ := merged_morph hw hS hN
       exact fastPasses_of_model (normal_sat hNn) hr hh hd (passes_modelOf h)
 
 /-- A valid verdict excludes a failure of normalization, in any order of steps. -/

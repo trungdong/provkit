@@ -157,12 +157,12 @@ theorem fires_normal {N : Inst} (hN : Normal N) {r : Inference} (hr : r ∈ Spec
     have hpm : p ∈ r.hyps ∧ p.attrs = .attrs := by
       have : p ∈ r.hyps.filter (fun p => p.attrs = .attrs) := by rw [hp]; simp
       simpa using this
-    obtain ⟨⟨s, hs, hsr, hsa⟩, hatt⟩ := holds_modelOf.1 (h.2 p hpm.1)
+    obtain ⟨⟨s, hs, hsr, hsA⟩, hatt⟩ := holds_modelOf.1 (h.2 p hpm.1)
     rw [hpm.2] at hatt; simp only at hatt
     refine ⟨s.attrs, ⟨h.1, fun q hq => ?_⟩, fun _ _ _ a ha => ?_⟩
     · have hq' := holds_modelOf.1 (h.2 q hq)
       cases hqa : q.attrs with
-      | attrs => rw [hmem q hq hqa]; exact ⟨s, hs, hsr, hsa, by rw [hpm.2]⟩
+      | attrs => rw [hmem q hq hqa]; exact ⟨s, hs, hsr, hsA, by rw [hpm.2]⟩
       | any => obtain ⟨⟨s, hs, hr, ha⟩, -⟩ := hq'; exact ⟨s, hs, hr, ha, by rw [hqa]; trivial⟩
       | none => obtain ⟨⟨s, hs, hr, ha⟩, -⟩ := hq'; exact ⟨s, hs, hr, ha, by rw [hqa]; trivial⟩
       | has x =>
@@ -173,8 +173,8 @@ theorem fires_normal {N : Inst} (hN : Normal N) {r : Inference} (hr : r ∈ Spec
       cases hargs : p.args with
       | nil => exact absurd hargs hne
       | cons i as =>
-        rw [hargs] at hsa hta
-        rw [normal_key hN hk hs ht hsr htr hsa hta]
+        rw [hargs] at hsA hta
+        rw [normal_key hN hk hs ht hsr htr hsA hta]
         exact hat
 
 /-- **A normal form satisfies every inference, uniqueness constraint and key.** -/
@@ -188,12 +188,12 @@ theorem normal_sat {N : Inst} (hN : Normal N) : (modelOf N).Sat false where
       exact hN.1 _ (.infer r hr θ θ' A' hf hn hθ')
     obtain ⟨θ', h1, h2⟩ := hc
     refine ⟨θ', h1, by simp, fun c hc => holds_modelOf.2 ?_⟩
-    obtain ⟨s, hs, hsr, hsa, hat⟩ := h2 c hc
-    refine ⟨⟨s, hs, hsr, hsa⟩, ?_⟩
+    obtain ⟨s, hs, hsr, hsA, hat⟩ := h2 c hc
+    refine ⟨⟨s, hs, hsr, hsA⟩, ?_⟩
     cases hca : c.attrs with
     | any => trivial
     | none => trivial
-    | attrs => exact fun a ha => ⟨s, hs, hsr, hsa, hat hca a (hA c hc hca a ha)⟩
+    | attrs => exact fun a ha => ⟨s, hs, hsr, hsA, hat hca a (hA c hc hca a ha)⟩
     | has x =>
       have : ∀ r ∈ Spec.inferences, ∀ c ∈ r.concl, ∀ x ∈ [emptyCollection, revision],
         c.attrs ≠ .has x := by decide
@@ -250,13 +250,13 @@ theorem Graph.StrictCycle.map {α β : Type} {G : Graph α} {H : Graph β} (f : 
   obtain ⟨x, y, h1, h2⟩ := hc
   exact ⟨f x, f y, h _ _ _ h1, h2.map f h⟩
 
-theorem typeOf_hom {M : Model D} {g : Term → D} {N : Inst} (hg : M.Hom g N) (hn : M.NonPh g N)
+theorem typeOf_morph {M : Model D} {g : Term → D} {N : Inst} (hg : M.Morph g N) (hn : M.NonPh g N)
     {x : Term} {T : PType} (h : TypeOf N x T) : M.TypeOf (g x) T := by
   obtain ⟨r, hr, θ, A, hf, c, hc, rfl, rfl⟩ := h
   have hcl : ∀ r ∈ Spec.constraint50, ∀ x ∈ r.nonPh, x ∈ patVars [r.hyp] := by decide
-  exact ⟨r, hr, _, _, fires_hom hf hg hn (hcl r hr), c, hc, rfl, rfl⟩
+  exact ⟨r, hr, _, _, fires_morph hf hg hn (hcl r hr), c, hc, rfl, rfl⟩
 
-theorem identifies_hom {M : Model D} {g : Term → D} {N : Inst} (hg : M.Hom g N) {r : Rel}
+theorem identifies_morph {M : Model D} {g : Term → D} {N : Inst} (hg : M.Morph g N) {r : Rel}
     {id : Term} (h : Identifies N r id) : M.Identifies r (g id) := by
   obtain ⟨s, hs, rfl, hi⟩ := h
   have := hg.stmt s hs
@@ -265,26 +265,26 @@ theorem identifies_hom {M : Model D} {g : Term → D} {N : Inst} (hg : M.Hom g N
   | cons i as => rw [ha] at hi this; simp at hi; subst hi; exact ⟨_, this⟩
 
 /-- **A violation found in the normal form is a violation in every model it maps into.** -/
-theorem checks_of_passes {M : Model D} {g : Term → D} {N : Inst} (hg : M.Hom g N)
+theorem checks_of_passes {M : Model D} {g : Term → D} {N : Inst} (hg : M.Morph g N)
     (hn : M.NonPh g N) (h : M.Passes) : ChecksPass N where
   ordering hc := by
     have hcl : ∀ r ∈ Spec.orderings, ∀ x ∈ r.nonPh, x ∈ patVars r.hyps := by decide
     refine h.ordering (hc.map g ?_)
     rintro x y s ⟨r, hr, θ, A, hf, rfl, rfl, rfl⟩
-    exact ⟨r, hr, _, _, fires_hom hf hg hn (hcl r hr), rfl, rfl, rfl⟩
+    exact ⟨r, hr, _, _, fires_morph hf hg hn (hcl r hr), rfl, rfl, rfl⟩
   derivation r hr θ A hf := by
     have hcl : ∀ r ∈ Spec.constraint51, ∀ x ∈ r.nonPh, x ∈ patVars r.hyps := by decide
-    exact h.derivation r hr _ _ (fires_hom hf hg hn (hcl r hr))
-  specialization θ A hf := h.specialization _ _ (fires_hom hf hg hn (by decide))
+    exact h.derivation r hr _ _ (fires_morph hf hg hn (hcl r hr))
+  specialization θ A hf := h.specialization _ _ (fires_morph hf hg hn (by decide))
   properties r hr s hs hne id hi :=
-    h.properties r hr s hs hne _ ⟨identifies_hom hg hi.1, identifies_hom hg hi.2⟩
+    h.properties r hr s hs hne _ ⟨identifies_morph hg hi.1, identifies_morph hg hi.2⟩
   objects p hp r hr id hi :=
-    h.objects p hp r hr _ ⟨identifies_hom hg hi.1, identifies_hom hg hi.2⟩
-  disjoint id hi := h.disjoint _ ⟨typeOf_hom hg hn hi.1, typeOf_hom hg hn hi.2⟩
+    h.objects p hp r hr _ ⟨identifies_morph hg hi.1, identifies_morph hg hi.2⟩
+  disjoint id hi := h.disjoint _ ⟨typeOf_morph hg hn hi.1, typeOf_morph hg hn hi.2⟩
   membership s hs c e hr ha ht := by
     have := hg.stmt s hs
     rw [hr, ha] at this
-    exact h.membership _ _ this (typeOf_hom hg hn ht)
+    exact h.membership _ _ this (typeOf_morph hg hn ht)
 
 theorem typeOf_modelOf {N : Inst} {x : Term} {T : PType} (h : (modelOf N).TypeOf x T) :
     TypeOf N x T := by

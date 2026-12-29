@@ -159,7 +159,7 @@ theorem head?_eq_some {α : Type} {l : List α} {a : α} (h : l.head? = some a) 
   | cons b as => simp at h; subst h; exact ⟨as, rfl⟩
 
 theorem pairEquations_sound {M : Model D} {b : Bool} (hS : M.Sat b) {g : Term → D} {B : Inst}
-    (hg : M.Hom g B) {s t : Stmt} (hs : s ∈ B) (ht : t ∈ B) :
+    (hg : M.Morph g B) {s t : Stmt} (hs : s ∈ B) (ht : t ∈ B) :
     ∀ p ∈ pairEquations s t, g p.1 = g p.2 := by
   have U := uniqueness_iff.1 hS.uniqueness
   intro p hp
@@ -211,7 +211,7 @@ theorem mem_equations {B : Inst} {p : Term × Term} : p ∈ equations B ↔
     Bool.not_true, decide_eq_false_iff_not, ne_eq]
 
 theorem equations_sound {M : Model D} {b : Bool} (hS : M.Sat b) {g : Term → D} {B : Inst}
-    (hg : M.Hom g B) : ∀ p ∈ equations B, g p.1 = g p.2 := by
+    (hg : M.Morph g B) : ∀ p ∈ equations B, g p.1 = g p.2 := by
   intro p hp
   obtain ⟨s, hs, t, ht, h, -⟩ := mem_equations.1 hp
   exact pairEquations_sound hS hg hs ht p h
@@ -385,7 +385,7 @@ absorbs `S`. -/
 structure Merged (B B' : Inst) (S : Subst) : Prop where
   eq : B' = S.inst B
   done : equations B' = []
-  absorb : ∀ {D : Type} {M : Model D} {b : Bool}, M.Sat b → ∀ {g : Term → D}, M.Hom g B →
+  absorb : ∀ {D : Type} {M : Model D} {b : Bool}, M.Sat b → ∀ {g : Term → D}, M.Morph g B →
     ∀ x, g (S.app x) = g x
 
 theorem mergeRounds_some : ∀ {fuel : Nat} {B B' : Inst}, mergeRounds fuel B = some B' →
@@ -408,7 +408,7 @@ theorem mergeRounds_some : ∀ {fuel : Nat} {B B' : Inst}, mergeRounds fuel B = 
 /-- If merging fails, the statements map into no model of the rules. -/
 theorem mergeRounds_none : ∀ {fuel : Nat} {B : Inst} {L : List Nat}, mergeRounds fuel B = none →
     B.VarsIn L → L.length < fuel → ∀ {D : Type} {M : Model D} {b : Bool}, M.Sat b →
-    ∀ {g : Term → D}, ¬ M.Hom g B
+    ∀ {g : Term → D}, ¬ M.Morph g B
   | 0, _, _, _, _, hf => by omega
   | fuel + 1, B, L, h, hL, hf => by
     intro hM g hg
@@ -429,7 +429,7 @@ theorem mergeAll_some {B B' : Inst} (h : mergeAll B = some B') : ∃ S, Merged B
   mergeRounds_some h
 
 theorem mergeAll_none {B : Inst} (h : mergeAll B = none) {M : Model D} {b : Bool} (hM : M.Sat b)
-    {g : Term → D} : ¬ M.Hom g B :=
+    {g : Term → D} : ¬ M.Morph g B :=
   mergeRounds_none h (varsIn_bound B) (by simp) hM
 
 end Prov

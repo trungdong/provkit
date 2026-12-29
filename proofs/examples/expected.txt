@@ -1,0 +1,8 @@
+f0-self-derivation.provn	invalid	ordering 30-49
+f1-derived-entity-has-generation.provn	invalid	ordering 30-49
+f2-control-declared.provn	invalid	ordering 30-49
+f2-specialization-through-eventless.provn	invalid	ordering 30-49
+f3-influence-key-derivation.provn	invalid	22-29
+f3-influence-key.provn	invalid	22-29
+f4-derived-entity-identifies-generation.provn	invalid	54
+v1-undeclared-derivation-cycle.provn	valid

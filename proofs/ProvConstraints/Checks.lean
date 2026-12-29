@@ -340,14 +340,14 @@ section
 variable {D : Type} [DecidableEq D] {M : Model D} {b : Bool} {f : Term → D}
 
 omit [DecidableEq D] in
-theorem spec_model (hS : M.Sat b) (hf : M.Hom f B) {x y : Term} (h : SpecPlus B x y) :
+theorem spec_model (hS : M.Sat b) (hf : M.Morph f B) {x y : Term} (h : SpecPlus B x y) :
     M.stmt .specializationOf [f x, f y] := by
   induction h with
   | one h => obtain ⟨A, h⟩ := h; exact hf.stmt _ h
   | step h _ ih => obtain ⟨A, h⟩ := h; exact hS.shallow.i19 (hf.stmt _ h) ih
 
 omit [DecidableEq D] in
-theorem declared_model (hS : M.Sat b) (hf : M.Hom f B) {e : Term} (h : Declared B e) :
+theorem declared_model (hS : M.Sat b) (hf : M.Morph f B) {e : Term} (h : Declared B e) :
     M.stmt .entity [f e] := by
   obtain ⟨e0, ⟨A, h0⟩, h⟩ := h
   have h0 := hf.stmt _ h0
@@ -357,7 +357,7 @@ theorem declared_model (hS : M.Sat b) (hf : M.Hom f B) {e : Term} (h : Declared 
 
 omit [DecidableEq D] in
 /-- The types of the fast method hold in every model of the merged statements. -/
-theorem hasType_model (hB : Ready B) (hf : M.Hom f B)
+theorem hasType_model (hB : Ready B) (hf : M.Morph f B)
     (hn : ∀ args, B.In .wasDerivedFrom args → ∀ x ∈ args, f x = M.ph → x = .ph)
     (h51 : ∀ {id e2 e1 a g u}, B.In .wasDerivedFrom [id, e2, e1, a, g, u] → a = .ph →
       g = .ph ∧ u = .ph) {t : Term} {T : PType} (h : HasT B t T) : M.HasType (f t) T := by
@@ -440,7 +440,7 @@ theorem hasType_model (hB : Ready B) (hf : M.Hom f B)
 
 /-- **If a model that the merged statements map into passes constraints 30 to 56, the fast checks
 pass.** -/
-theorem fastPasses_of_model (hS : M.Sat b) (hB : Ready B) (hf : M.Hom f B)
+theorem fastPasses_of_model (hS : M.Sat b) (hB : Ready B) (hf : M.Morph f B)
     (hn : ∀ args, B.In .wasDerivedFrom args → ∀ x ∈ args, f x = M.ph → x = .ph)
     (h : M.Passes) : FastPasses B := by
   have h51 : ∀ {id e2 e1 a g u}, B.In .wasDerivedFrom [id, e2, e1, a, g, u] → a = .ph →
