@@ -34,6 +34,8 @@ end Prov.Audit
 -- the end-to-end theorems
 #print axioms Prov.Audit.instances
 #print axioms Prov.Audit.documents
+#print axioms Prov.fast_valid_iff_spec_valid
+#print axioms Prov.doc_fast_valid_iff_spec_valid
 #print axioms Prov.spec_valid_all
 -- (a) ordering
 #print axioms Prov.collapse_iff

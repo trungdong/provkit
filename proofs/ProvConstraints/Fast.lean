@@ -14,7 +14,7 @@ Everything here is executable, and `provcheck` runs it. It never builds the norm
    number of edges per statement, and look for a strict edge on a cycle;
 5. check typing and impossibility on the merged statements.
 
-Inferences 5 to 10, 13, 14 and 16 to 21 are never applied. What is left of them: an entity counts as
+Inferences 5 to 10, 12 to 14 and 16 to 21 are never applied. What is left of them: an entity counts as
 generated when a statement mentions an event or attribution of it or when it is, or specializes, a
 declared entity; and "declared" and "empty collection" are passed down specializations.
 -/
