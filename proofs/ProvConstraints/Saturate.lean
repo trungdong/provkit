@@ -408,11 +408,11 @@ theorem alt_mk {x y : Term} (hx : HasT B x .entity) (hy : HasT B y .entity) :
     (saturation B).stmt .alternateOf [.b x, .b y] :=
   .inr (.inr (.inr (.inr (.inl ⟨rfl, _, _, rfl, hx, hy⟩))))
 
-theorem Inst.In.nonPh (hB : Ready B) {r : Rel} {args : List Term} (h : B.In r args)
-    (h1 : r ≠ .wasDerivedFrom := by decide) (h2 : r ≠ .wasAssociatedWith := by decide) :
-    ∀ {x}, x ∈ args → Dom.b x ≠ (saturation B).ph := by
+theorem Inst.In.nonPh (hB : Ready B) {r : Rel} {args : List Term} (h : B.In r args) {x : Term}
+    (hx : x ∈ args) (h1 : r ≠ .wasDerivedFrom := by decide)
+    (h2 : r ≠ .wasAssociatedWith := by decide) : Dom.b x ≠ (saturation B).ph := by
   obtain ⟨A, h⟩ := h
-  intro x hx e
+  intro e
   cases e
   exact ((hB.wf _ h).nonPh h1 h2).2 _ hx rfl
 
@@ -461,8 +461,7 @@ theorem saturation_shallow (hB : Ready B) : (saturation B).Shallow true where
     · rename_i i a e a1 t
       by_cases hg : ∃ g t, B.In .wasGeneratedBy [g, e, a1, t]
       · obtain ⟨g, t, hg⟩ := hg
-        have n := hg.nonPh hB
-        exact ⟨_, _, fun _ => ⟨n (x := g) (by simp), n (x := t) (by simp)⟩, hg.sat⟩
+        exact ⟨_, _, fun _ => ⟨hg.nonPh hB (x := g) (by simp), hg.nonPh hB (x := t) (by simp)⟩, hg.sat⟩
       · simp only [not_exists] at hg
         exact ⟨_, _, fun _ => by simp [saturation], (Sk.g9 h hg).sat⟩
     · cases h
@@ -476,8 +475,7 @@ theorem saturation_shallow (hB : Ready B) : (saturation B).Shallow true where
     · rename_i i a e a1 t
       by_cases hg : ∃ g t, B.In .wasGeneratedBy [g, e, a1, t]
       · obtain ⟨g, t, hg⟩ := hg
-        have n := hg.nonPh hB
-        exact ⟨_, _, fun _ => ⟨n (x := g) (by simp), n (x := t) (by simp)⟩, hg.sat⟩
+        exact ⟨_, _, fun _ => ⟨hg.nonPh hB (x := g) (by simp), hg.nonPh hB (x := t) (by simp)⟩, hg.sat⟩
       · simp only [not_exists] at hg
         exact ⟨_, _, fun _ => by simp [saturation], (Sk.g10 h hg).sat⟩
     · cases h
