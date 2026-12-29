@@ -89,6 +89,7 @@ pub mod provn;
 mod qname;
 mod record;
 mod unify;
+pub mod validate;
 mod value;
 // ANCHOR_END: modules
 
