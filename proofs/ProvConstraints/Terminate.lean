@@ -344,4 +344,606 @@ theorem image_merge {J J' : Inst} {r : Rel} {as bs : List Term} {A B : List Attr
     · obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hs
       exact ⟨_, _, u, occ.mem_iff.2 (by simp [hu]), rfl, rfl, hw⟩
 
+/-! ## Steps that infer -/
+
+/-- One of the first four numbers decreases, and those before it do not increase. -/
+def Progress (J J' : Inst) : Prop :=
+  (∀ x, L1 (modelOf J').stmt x → L1 (modelOf J).stmt x) ∧
+  ((∃ y, L1 (modelOf J).stmt y ∧ ¬ L1 (modelOf J').stmt y) ∨
+  (∀ x, L2 (modelOf J').stmt x → L2 (modelOf J).stmt x) ∧
+  ((∃ y, L2 (modelOf J).stmt y ∧ ¬ L2 (modelOf J').stmt y) ∨
+  (∀ x, L3 (modelOf J').stmt x → L3 (modelOf J).stmt x) ∧
+  ((∃ y, L3 (modelOf J).stmt y ∧ ¬ L3 (modelOf J').stmt y) ∨
+  (∀ x, L4 (modelOf J').stmt (modelOf J').attr x → L4 (modelOf J).stmt (modelOf J).attr x) ∧
+  (∃ y, L4 (modelOf J).stmt (modelOf J).attr y ∧ ¬ L4 (modelOf J').stmt (modelOf J').attr y))))
+
+section
+variable {T T' New : Rel → List Term → Prop} (hsub : ∀ {r l}, T r l → T' r l)
+  (hnew : ∀ {r l}, T' r l → T r l ∨ New r l)
+include hsub hnew
+
+theorem l1_grow (h0 : ∀ {r l}, New r l → r ≠ .activity ∧ r ≠ .wasDerivedFrom ∧ r ≠ .wasAttributedTo ∧
+      r ≠ .actedOnBehalfOf)
+    (he : ∀ {e}, New .entity [e] → ∃ x, T .specializationOf [e, x])
+    (hs : ∀ {e x}, New .specializationOf [e, x] → ∃ x, T .specializationOf [e, x]) :
+    ∀ x, L1 T' x → L1 T x := by
+  intro x hx
+  cases hx with
+  | i7 h n =>
+    refine .i7 ?_ fun ⟨⟨_, _, _, c1⟩, _, _, _, c2⟩ => n ⟨⟨_, _, _, hsub c1⟩, _, _, _, hsub c2⟩
+    rcases h with h | ⟨x, h⟩
+    · exact (hnew h).imp id he
+    · exact .inr ((hnew h).elim (fun h => ⟨_, h⟩) hs)
+  | i8 h n =>
+    exact .i8 ((hnew h).resolve_right fun h => (h0 h).1 rfl)
+      fun ⟨⟨_, _, _, c1⟩, _, _, _, c2⟩ => n ⟨⟨_, _, _, hsub c1⟩, _, _, _, hsub c2⟩
+  | i11 ha hg hu h n =>
+    exact .i11 ha hg hu ((hnew h).resolve_right fun h => (h0 h).2.1 rfl)
+      fun ⟨⟨_, c1⟩, _, c2⟩ => n ⟨⟨_, hsub c1⟩, _, hsub c2⟩
+  | i13 h n =>
+    exact .i13 ((hnew h).resolve_right fun h => (h0 h).2.2.1 rfl)
+      fun ⟨_, _, _, _, _, c1, c2⟩ => n ⟨_, _, _, _, _, hsub c1, hsub c2⟩
+  | i14 h n =>
+    exact .i14 ((hnew h).resolve_right fun h => (h0 h).2.2.2 rfl)
+      fun ⟨⟨_, _, c1⟩, _, _, c2⟩ => n ⟨⟨_, _, hsub c1⟩, _, _, hsub c2⟩
+
+theorem l2_grow (h0 : ∀ {r l}, New r l → r ≠ .wasStartedBy ∧ r ≠ .wasEndedBy) :
+    ∀ x, L2 T' x → L2 T x := by
+  intro x hx
+  cases hx with
+  | @i9 i a e b t h n =>
+    refine .i9 (i := i) (a := a) (t := t) ?_ fun ⟨_, _, c1⟩ => n ⟨_, _, hsub c1⟩
+    rcases h with h | h
+    · exact .inl ((hnew h).resolve_right fun h => (h0 h).1 rfl)
+    · exact .inr ((hnew h).resolve_right fun h => (h0 h).2 rfl)
+
+theorem l3_grow (h1 : ∀ {g e a t}, New .wasGeneratedBy [g, e, a, t] → A1 T a)
+    (h2 : ∀ {u a e t}, New .used [u, a, e, t] → A2 T a)
+    (h3 : ∀ {i a2 a1}, New .wasInformedBy [i, a2, a1] → A2 T a2 ∧ A1 T a1) :
+    ∀ x, L3 T' x → L3 T x := by
+  have k1 : ∀ {a}, A1 T' a → A1 T a := by
+    rintro a (⟨_, _, _, h⟩ | ⟨_, _, h⟩)
+    · exact (hnew h).elim (fun h => .inl ⟨_, _, _, h⟩) h1
+    · exact (hnew h).elim (fun h => .inr ⟨_, _, h⟩) fun h => (h3 h).2
+  have k2 : ∀ {a}, A2 T' a → A2 T a := by
+    rintro a (⟨_, _, _, h⟩ | ⟨_, _, h⟩)
+    · exact (hnew h).elim (fun h => .inl ⟨_, _, _, h⟩) h2
+    · exact (hnew h).elim (fun h => .inr ⟨_, _, h⟩) fun h => (h3 h).1
+  intro x hx
+  cases hx with
+  | i5 a b n =>
+    exact .i5 (k2 a) (k1 b) fun ⟨_, _, _, _, _, c1, c2⟩ => n ⟨_, _, _, _, _, hsub c1, hsub c2⟩
+  | i6 a b n => exact .i6 (k2 a) (k1 b) fun ⟨_, c1⟩ => n ⟨_, hsub c1⟩
+end
+
+section
+variable {J : Inst} {θ θ' : String → Term} {A : List Attr}
+
+/-- The statements that a rule adds. -/
+def NewStmt (r : Inference) (θ' : String → Term) (k : Rel) (l : List Term) : Prop :=
+  ∃ c ∈ r.concl, c.rel = k ∧ c.args.map (PTerm.inst θ') = l
+
+theorem infer_sub (r : Inference) {k : Rel} {l : List Term} (h : (modelOf J).stmt k l) :
+    (modelOf (J ++ r.concl.map fun c => c.toStmt θ' A)).stmt k l := by
+  obtain ⟨s, hs, h⟩ := h; exact ⟨s, List.mem_append_left _ hs, h⟩
+
+theorem infer_new (r : Inference) {k : Rel} {l : List Term}
+    (h : (modelOf (J ++ r.concl.map fun c => c.toStmt θ' A)).stmt k l) :
+    (modelOf J).stmt k l ∨ NewStmt r θ' k l := by
+  obtain ⟨s, hs, h1, h2⟩ := h
+  rcases List.mem_append.1 hs with hs | hs
+  · exact .inl ⟨s, hs, h1, h2⟩
+  · obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hs
+    exact .inr ⟨c, hc, h1, h2⟩
+
+theorem infer_add (r : Inference) {c : Pat} (hc : c ∈ r.concl) :
+    (modelOf (J ++ r.concl.map fun c => c.toStmt θ' A)).stmt c.rel (c.args.map (PTerm.inst θ')) :=
+  ⟨_, List.mem_append_right _ (List.mem_map.2 ⟨c, hc, rfl⟩), rfl, rfl⟩
+
+theorem fires_stmt {nonPh hyps} (h : Fires J nonPh hyps θ A) {p : Pat} (hp : p ∈ hyps) :
+    (modelOf J).stmt p.rel (p.args.map (PTerm.inst θ)) := by
+  obtain ⟨s, hs, h1, h2, -⟩ := h.2 p hp; exact ⟨s, hs, h1, h2⟩
+
+/-- Rules without attributes: the conclusion holds when its statements are there. -/
+theorem holds_of_stmts {r : Inference} (hr : ∀ c ∈ r.concl, c.attrs = .none)
+    (η : String → Term) (h1 : ∀ x ∈ patVars r.hyps, η x = θ x)
+    (h2 : ∀ c ∈ r.concl, (modelOf J).stmt c.rel (c.args.map (PTerm.inst η))) :
+    r.ConclusionHolds J θ A := by
+  refine ⟨η, h1, fun c hc => ?_⟩
+  obtain ⟨s, hs, e1, e2⟩ := h2 c hc
+  exact ⟨s, hs, e1, e2, fun h => by rw [hr c hc] at h; cases h⟩
+
+/-- The rules of the first number. -/
+def rules1 : List Inference :=
+  [Spec.inference7, Spec.inference8, Spec.inference11, Spec.inference13, Spec.inference14]
+/-- The rules of the second number. -/
+def rules2 : List Inference := [Spec.inference9, Spec.inference10]
+/-- The rules of the third number. -/
+def rules3 : List Inference := [Spec.inference5, Spec.inference6]
+/-- The rules without new variables. -/
+def rules4 : List Inference := [Spec.inference12] ++ Spec.inference15 ++ [Spec.inference16,
+  Spec.inference17, Spec.inference18, Spec.inference19, Spec.inference20, Spec.inference21]
+
+theorem rules_split {r : Inference} (hr : r ∈ Spec.inferences) :
+    r ∈ rules1 ∨ r ∈ rules2 ∨ r ∈ rules3 ∨ r ∈ rules4 := by
+  simp only [Spec.inferences, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr
+  simp only [rules1, rules2, rules3, rules4, List.mem_append, List.mem_cons, List.not_mem_nil,
+    or_false]
+  rcases hr with ((h | h | h | h | h | h | h | h | h | h) | h) | h
+  all_goals simp only [h, true_or, or_true]
+
+theorem new_rels {rs : List Inference} {ks : List Rel}
+    (h : ∀ r ∈ rs, ∀ c ∈ r.concl, c.rel ∈ ks) {r : Inference} (hr : r ∈ rs) {k : Rel} {l : List Term}
+    (hn : NewStmt r θ' k l) : k ∈ ks := by
+  obtain ⟨c, hc, rfl, -⟩ := hn; exact h r hr c hc
+
+theorem progress1 {r : Inference} (hr : r ∈ rules1) (fires : Fires J r.nonPh r.hyps θ A)
+    (new : ¬ r.ConclusionHolds J θ A) (hθ : ∀ x ∈ patVars r.hyps, θ' x = θ x) :
+    Progress J (J ++ r.concl.map fun c => c.toStmt θ' A) := by
+  have hk : ∀ {k l}, NewStmt r θ' k l → k ∈ [Rel.wasGeneratedBy, .wasInvalidatedBy, .wasStartedBy,
+      .wasEndedBy, .used, .wasAssociatedWith] := new_rels (rs := rules1) (by decide) hr
+  refine ⟨l1_grow (infer_sub r) (infer_new r) ?_ ?_ ?_, .inl ?_⟩
+  · intro k l h; have := hk h; revert this; cases k <;> decide
+  · intro e h; exact absurd (hk h) (by decide)
+  · intro e x h; exact absurd (hk h) (by decide)
+  have add := fun {c} (hc : c ∈ r.concl) => infer_add (J := J) (θ' := θ') (A := A) r hc
+  simp only [rules1, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl
+  · have h1 : (modelOf J).stmt .entity [θ "e"] := fires_stmt fires (.head _)
+    have e1 := hθ "e" (by decide)
+    refine ⟨(7, [θ "e"]), .i7 (.inl h1) ?_, ?_⟩
+    · rintro ⟨⟨g, a, t, c1⟩, i, a', t', c2⟩
+      refine new (holds_of_stmts (by decide) (fun x => if x = "_gen" then g else if x = "_a1" then a
+        else if x = "_t1" then t else if x = "_inv" then i else if x = "_a2" then a' else
+        if x = "_t2" then t' else θ x) ?_ ?_)
+      · intro x hx
+        have : x ∈ ["e"] := hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+        subst this; rfl
+      · intro c hc
+        simp only [Spec.inference7, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | rfl
+        · exact c1
+        · exact c2
+    · intro hc
+      cases hc with
+      | i7 _ n =>
+        have a1 := add (.head _)
+        have a2 := add (.tail _ (.head _))
+        rw [← e1] at n
+        exact n ⟨⟨_, _, _, a1⟩, _, _, _, a2⟩
+  · have h1 : (modelOf J).stmt .activity [θ "a", θ "t1", θ "t2"] := fires_stmt fires (.head _)
+    have e1 := hθ "a" (by decide)
+    have e2 := hθ "t1" (by decide)
+    have e3 := hθ "t2" (by decide)
+    refine ⟨(8, [θ "a", θ "t1", θ "t2"]), .i8 h1 ?_, ?_⟩
+    · rintro ⟨⟨s, e, b, c1⟩, s', e', b', c2⟩
+      refine new (holds_of_stmts (by decide) (fun x => if x = "_start" then s else if x = "_e1" then e else if x = "_a1" then b else if x = "_end" then s' else if x = "_e2" then e' else if x = "_a2" then b' else θ x) ?_ ?_)
+      · intro x hx
+        have : x ∈ ["a", "t1", "t2"] := hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+        rcases this with rfl | rfl | rfl <;> rfl
+      · intro c hc
+        simp only [Spec.inference8, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | rfl
+        · exact c1
+        · exact c2
+    · intro hc
+      cases hc with
+      | i8 _ n =>
+        have a1 := add (.head _)
+        have a2 := add (.tail _ (.head _))
+        rw [← e1, ← e2, ← e3] at n
+        exact n ⟨⟨_, _, _, a1⟩, _, _, _, a2⟩
+  · have h1 : (modelOf J).stmt .wasDerivedFrom [θ "_id", θ "e2", θ "e1", θ "a", θ "gen2", θ "use1"] :=
+      fires_stmt fires (.head _)
+    have e1 := hθ "e2" (by decide)
+    have e2 := hθ "e1" (by decide)
+    have e3 := hθ "a" (by decide)
+    have e4 := hθ "gen2" (by decide)
+    have e5 := hθ "use1" (by decide)
+    refine ⟨(11, [θ "e2", θ "e1", θ "a", θ "gen2", θ "use1"]), .i11 (fires.1 "a" (by decide)) (fires.1 "gen2" (by decide))
+      (fires.1 "use1" (by decide)) h1 ?_, ?_⟩
+    · rintro ⟨⟨t, c1⟩, t', c2⟩
+      refine new (holds_of_stmts (by decide) (fun x => if x = "_t1" then t else if x = "_t2" then t' else θ x) ?_ ?_)
+      · intro x hx
+        have : x ∈ ["_id", "e2", "e1", "a", "gen2", "use1"] := hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+        rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+      · intro c hc
+        simp only [Spec.inference11, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | rfl
+        · exact c1
+        · exact c2
+    · intro hc
+      cases hc with
+      | i11 _ _ _ _ n =>
+        have a1 := add (.head _)
+        have a2 := add (.tail _ (.head _))
+        rw [← e1, ← e2, ← e3, ← e4, ← e5] at n
+        exact n ⟨⟨_, a1⟩, _, a2⟩
+  · have h1 : (modelOf J).stmt .wasAttributedTo [θ "_att", θ "e", θ "ag"] := fires_stmt fires (.head _)
+    have e1 := hθ "e" (by decide)
+    have e2 := hθ "ag" (by decide)
+    refine ⟨(13, [θ "e", θ "ag"]), .i13 h1 ?_, ?_⟩
+    · rintro ⟨g, a, t, s, p, c1, c2⟩
+      refine new (holds_of_stmts (by decide) (fun x => if x = "_gen" then g else if x = "a" then a else if x = "_t" then t else if x = "_assoc" then s else if x = "_pl" then p else θ x) ?_ ?_)
+      · intro x hx
+        have : x ∈ ["_att", "e", "ag"] := hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+        rcases this with rfl | rfl | rfl <;> rfl
+      · intro c hc
+        simp only [Spec.inference13, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | rfl
+        · exact c1
+        · exact c2
+    · intro hc
+      cases hc with
+      | i13 _ n =>
+        have a1 := add (.head _)
+        have a2 := add (.tail _ (.head _))
+        rw [← e1, ← e2] at n
+        exact n ⟨_, _, _, _, _, a1, a2⟩
+  · have h1 : (modelOf J).stmt .actedOnBehalfOf [θ "_id", θ "ag1", θ "ag2", θ "a"] :=
+      fires_stmt fires (.head _)
+    have e1 := hθ "ag1" (by decide)
+    have e2 := hθ "ag2" (by decide)
+    have e3 := hθ "a" (by decide)
+    refine ⟨(14, [θ "ag1", θ "ag2", θ "a"]), .i14 h1 ?_, ?_⟩
+    · rintro ⟨⟨s, p, c1⟩, s', p', c2⟩
+      refine new (holds_of_stmts (by decide) (fun x => if x = "_id1" then s else if x = "_pl1" then p else if x = "_id2" then s' else if x = "_pl2" then p' else θ x) ?_ ?_)
+      · intro x hx
+        have : x ∈ ["_id", "ag1", "ag2", "a"] := hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+        rcases this with rfl | rfl | rfl | rfl <;> rfl
+      · intro c hc
+        simp only [Spec.inference14, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | rfl
+        · exact c1
+        · exact c2
+    · intro hc
+      cases hc with
+      | i14 _ n =>
+        have a1 := add (.head _)
+        have a2 := add (.tail _ (.head _))
+        rw [← e1, ← e2, ← e3] at n
+        exact n ⟨⟨_, _, a1⟩, _, _, a2⟩
+
+theorem progress2 {r : Inference} (hr : r ∈ rules2) (fires : Fires J r.nonPh r.hyps θ A)
+    (new : ¬ r.ConclusionHolds J θ A) (hθ : ∀ x ∈ patVars r.hyps, θ' x = θ x) :
+    Progress J (J ++ r.concl.map fun c => c.toStmt θ' A) := by
+  have hk : ∀ {k l}, NewStmt r θ' k l → k ∈ [Rel.wasGeneratedBy] :=
+    new_rels (rs := rules2) (by decide) hr
+  have hk : ∀ {k l}, NewStmt r θ' k l → k = .wasGeneratedBy := fun h => by simpa using hk h
+  refine ⟨l1_grow (infer_sub r) (infer_new r) ?_ ?_ ?_, .inr ⟨l2_grow (infer_sub r) (infer_new r) ?_,
+    .inl ?_⟩⟩
+  · intro k l h; cases hk h; decide
+  · intro e h; cases hk h
+  · intro e x h; cases hk h
+  · intro k l h; cases hk h; decide
+  have add := fun {c} (hc : c ∈ r.concl) => infer_add (J := J) (θ' := θ') (A := A) r hc
+  simp only [rules2, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · have h1 : (modelOf J).stmt .wasStartedBy [θ "_id", θ "_a", θ "e1", θ "a1", θ "_t"] :=
+      fires_stmt fires (.head _)
+    have e1 := hθ "e1" (by decide)
+    have e2 := hθ "a1" (by decide)
+    refine ⟨(9, [θ "e1", θ "a1"]), .i9 (.inl h1) ?_, ?_⟩
+    · rintro ⟨g, t, c1⟩
+      refine new (holds_of_stmts (by decide) (fun x => if x = "_gen" then g else if x = "_t1" then t else θ x) ?_ ?_)
+      · intro x hx
+        have : x ∈ ["_id", "_a", "e1", "a1", "_t"] := hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+        rcases this with rfl | rfl | rfl | rfl | rfl <;> rfl
+      · intro c hc
+        simp only [Spec.inference9, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl
+        · exact c1
+    · intro hc
+      cases hc with
+      | i9 _ n =>
+        have a1 := add (.head _)
+        rw [← e1, ← e2] at n
+        exact n ⟨_, _, a1⟩
+  · have h1 : (modelOf J).stmt .wasEndedBy [θ "_id", θ "_a", θ "e1", θ "a1", θ "_t"] :=
+      fires_stmt fires (.head _)
+    have e1 := hθ "e1" (by decide)
+    have e2 := hθ "a1" (by decide)
+    refine ⟨(9, [θ "e1", θ "a1"]), .i9 (.inr h1) ?_, ?_⟩
+    · rintro ⟨g, t, c1⟩
+      refine new (holds_of_stmts (by decide) (fun x => if x = "_gen" then g else if x = "_t1" then t else θ x) ?_ ?_)
+      · intro x hx
+        have : x ∈ ["_id", "_a", "e1", "a1", "_t"] := hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+        rcases this with rfl | rfl | rfl | rfl | rfl <;> rfl
+      · intro c hc
+        simp only [Spec.inference10, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl
+        · exact c1
+    · intro hc
+      cases hc with
+      | i9 _ n =>
+        have a1 := add (.head _)
+        rw [← e1, ← e2] at n
+        exact n ⟨_, _, a1⟩
+
+theorem progress3 {r : Inference} (hr : r ∈ rules3) (fires : Fires J r.nonPh r.hyps θ A)
+    (new : ¬ r.ConclusionHolds J θ A) (hθ : ∀ x ∈ patVars r.hyps, θ' x = θ x) :
+    Progress J (J ++ r.concl.map fun c => c.toStmt θ' A) := by
+  have hk : ∀ {k l}, NewStmt r θ' k l → k ∈ [Rel.wasGeneratedBy, .used, .wasInformedBy] :=
+    new_rels (rs := rules3) (by decide) hr
+  refine ⟨l1_grow (infer_sub r) (infer_new r) ?_ ?_ ?_, .inr ⟨l2_grow (infer_sub r) (infer_new r) ?_,
+    .inr ⟨?_, .inl ?_⟩⟩⟩
+  · intro k l h; have := hk h; revert this; cases k <;> decide
+  · intro e h; exact absurd (hk h) (by decide)
+  · intro e x h; exact absurd (hk h) (by decide)
+  · intro k l h; have := hk h; revert this; cases k <;> decide
+  · simp only [rules3, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · have h1 : (modelOf J).stmt .wasInformedBy [θ "_id", θ "a2", θ "a1"] := fires_stmt fires (.head _)
+      refine l3_grow (infer_sub _) (infer_new _) ?_ ?_ ?_
+      · rintro g e a t ⟨c, hc, h, hl⟩
+        simp only [Spec.inference5, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | rfl
+        · have hl : [θ' "_gen", θ' "e", θ' "a1", θ' "_t1"] = [g, e, a, t] := hl
+          cases hl
+          rw [hθ "a1" (by decide)]; exact .inr ⟨_, _, h1⟩
+        · cases h
+      · rintro g e a t ⟨c, hc, h, hl⟩
+        simp only [Spec.inference5, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | rfl
+        · cases h
+        · have hl : [θ' "_use", θ' "a2", θ' "e", θ' "_t2"] = [g, e, a, t] := hl
+          cases hl
+          rw [hθ "a2" (by decide)]; exact .inr ⟨_, _, h1⟩
+      · rintro i a2 a1 ⟨c, hc, h, hl⟩
+        simp only [Spec.inference5, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | rfl <;> cases h
+    · have h1 : (modelOf J).stmt .wasGeneratedBy [θ "_gen", θ "e", θ "a1", θ "_t1"] :=
+        fires_stmt fires (.head _)
+      have h2 : (modelOf J).stmt .used [θ "_use", θ "a2", θ "e", θ "_t2"] :=
+        fires_stmt fires (.tail _ (.head _))
+      refine l3_grow (infer_sub _) (infer_new _) ?_ ?_ ?_
+      · rintro g e a t ⟨c, hc, h, hl⟩
+        simp only [Spec.inference6, List.mem_cons, List.not_mem_nil, or_false] at hc
+        subst hc; cases h
+      · rintro g e a t ⟨c, hc, h, hl⟩
+        simp only [Spec.inference6, List.mem_cons, List.not_mem_nil, or_false] at hc
+        subst hc; cases h
+      · rintro i a2 a1 ⟨c, hc, h, hl⟩
+        simp only [Spec.inference6, List.mem_cons, List.not_mem_nil, or_false] at hc
+        subst hc
+        have hl : [θ' "_id", θ' "a2", θ' "a1"] = [i, a2, a1] := hl
+        cases hl
+        rw [hθ "a2" (by decide), hθ "a1" (by decide)]
+        exact ⟨.inl ⟨_, _, _, h2⟩, .inl ⟨_, _, _, h1⟩⟩
+  have add := fun {c} (hc : c ∈ r.concl) => infer_add (J := J) (θ' := θ') (A := A) r hc
+  simp only [rules3, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · have h1 : (modelOf J).stmt .wasInformedBy [θ "_id", θ "a2", θ "a1"] := fires_stmt fires (.head _)
+    have e1 := hθ "a2" (by decide)
+    have e2 := hθ "a1" (by decide)
+    refine ⟨(5, [θ "a2", θ "a1"]), .i5 (.inr ⟨_, _, h1⟩) (.inr ⟨_, _, h1⟩) ?_, ?_⟩
+    · rintro ⟨g, e, t, u, t', c1, c2⟩
+      refine new (holds_of_stmts (by decide) (fun x => if x = "_gen" then g else if x = "e" then e else if x = "_t1" then t else if x = "_use" then u else if x = "_t2" then t' else θ x) ?_ ?_)
+      · intro x hx
+        have : x ∈ ["_id", "a2", "a1"] := hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+        rcases this with rfl | rfl | rfl <;> rfl
+      · intro c hc
+        simp only [Spec.inference5, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | rfl
+        · exact c1
+        · exact c2
+    · intro hc
+      cases hc with
+      | i5 _ _ n =>
+        have a1 := add (.head _)
+        have a2 := add (.tail _ (.head _))
+        rw [← e1, ← e2] at n
+        exact n ⟨_, _, _, _, _, a1, a2⟩
+  · have h1 : (modelOf J).stmt .wasGeneratedBy [θ "_gen", θ "e", θ "a1", θ "_t1"] :=
+      fires_stmt fires (.head _)
+    have h2 : (modelOf J).stmt .used [θ "_use", θ "a2", θ "e", θ "_t2"] :=
+      fires_stmt fires (.tail _ (.head _))
+    have e1 := hθ "a2" (by decide)
+    have e2 := hθ "a1" (by decide)
+    refine ⟨(6, [θ "a2", θ "a1"]), .i6 (.inl ⟨_, _, _, h2⟩) (.inl ⟨_, _, _, h1⟩) ?_, ?_⟩
+    · rintro ⟨i, c1⟩
+      refine new (holds_of_stmts (by decide) (fun x => if x = "_id" then i else θ x) ?_ ?_)
+      · intro x hx
+        have : x ∈ ["_gen", "e", "a1", "_t1", "_use", "a2", "e", "_t2"] := hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+        rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+      · intro c hc
+        simp only [Spec.inference6, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl
+        · exact c1
+    · intro hc
+      cases hc with
+      | i6 _ _ n =>
+        have a1 := add (.head _)
+        rw [← e1, ← e2] at n
+        exact n ⟨_, a1⟩
+
+/-- One identifier has one statement of each relation. -/
+def Keyed (J : Inst) : Prop := ∀ r ∈ Spec.keyRelations, ∀ s ∈ J, ∀ t ∈ J, s.rel = r → t.rel = r →
+  s.args.head? = t.args.head? → s = t
+
+theorem rules4_facts : ∀ r ∈ rules4, ∃ c, r.concl = [c] ∧ c.rel ∈ fullRels ∧
+    c.args.length = c.rel.arity ∧ (∀ x ∈ patVars [c], x ∈ patVars r.hyps) ∧ PTerm.ph ∉ c.args ∧
+    c.args ≠ [] ∧ (c.attrs = .attrs → c.rel ∈ Spec.keyRelations ∧ ∃ p ∈ r.hyps, p.attrs = .attrs) := by
+  intro r hr
+  simp only [rules4, Spec.inference15, List.mem_append, List.mem_cons, List.not_mem_nil,
+    or_false] at hr
+  rcases hr with (hr | hr) | hr
+  · subst hr; exact ⟨_, rfl, by decide, by decide, by decide, by decide, by decide, by decide⟩
+  all_goals repeat' (rcases hr with rfl | hr)
+  all_goals first
+    | exact ⟨_, rfl, by decide, by decide, by decide, by decide, by decide,
+        fun _ => ⟨by decide, _, .head _, rfl⟩⟩
+    | exact ⟨_, rfl, by decide, by decide, by decide, by decide, by decide, fun h => by cases h⟩
+    | (subst hr; exact ⟨_, rfl, by decide, by decide, by decide, by decide, by decide,
+        fun _ => ⟨by decide, _, .head _, rfl⟩⟩)
+
+theorem progress4 (hJ : Keyed J) {r : Inference} (hr : r ∈ rules4)
+    (fires : Fires J r.nonPh r.hyps θ A)
+    (new : ¬ r.ConclusionHolds J θ A) (hθ : ∀ x ∈ patVars r.hyps, θ' x = θ x) :
+    Progress J (J ++ r.concl.map fun c => c.toStmt θ' A) := by
+  have hk : ∀ {k l}, NewStmt r θ' k l → k ∈ fullRels := by
+    rintro k l ⟨c, hc, rfl, -⟩
+    obtain ⟨c', h1, h2, -⟩ := rules4_facts r hr
+    rw [h1, List.mem_singleton] at hc; subst hc; exact h2
+  have spec : (∀ {e}, NewStmt r θ' .entity [e] → ∃ x, (modelOf J).stmt .specializationOf [e, x]) ∧
+      ∀ {e x}, NewStmt r θ' .specializationOf [e, x] → ∃ x, (modelOf J).stmt .specializationOf [e, x] := by
+    simp only [rules4, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with (rfl | hr) | rfl | rfl | rfl | rfl | rfl | rfl
+    case inl.inr =>
+      have : ∀ r ∈ Spec.inference15, ∀ c ∈ r.concl, c.rel = .wasInfluencedBy := by decide
+      constructor
+      · rintro e ⟨c, hc, h, -⟩; rw [this r hr c hc] at h; cases h
+      · rintro e x ⟨c, hc, h, -⟩; rw [this r hr c hc] at h; cases h
+    case inr.inr.inr.inr.inl =>
+      have h1 : (modelOf J).stmt .specializationOf [θ "e1", θ "e2"] := fires_stmt fires (.head _)
+      constructor
+      · rintro e ⟨c, hc, h, -⟩
+        simp only [Spec.inference19, List.mem_cons, List.not_mem_nil, or_false] at hc
+        subst hc; cases h
+      · rintro e x ⟨c, hc, h, hl⟩
+        simp only [Spec.inference19, List.mem_cons, List.not_mem_nil, or_false] at hc
+        subst hc
+        have hl : [θ' "e1", θ' "e3"] = [e, x] := hl
+        cases hl
+        rw [hθ "e1" (by decide)]; exact ⟨_, h1⟩
+    case inr.inr.inr.inr.inr.inr =>
+      have h1 : (modelOf J).stmt .specializationOf [θ "e2", θ "e1"] :=
+        fires_stmt fires (.tail _ (.head _))
+      constructor
+      · rintro e ⟨c, hc, h, hl⟩
+        simp only [Spec.inference21, List.mem_cons, List.not_mem_nil, or_false] at hc
+        subst hc
+        have hl : [θ' "e2"] = [e] := hl
+        cases hl
+        rw [hθ "e2" (by decide)]; exact ⟨_, h1⟩
+      · rintro e x ⟨c, hc, h, -⟩
+        simp only [Spec.inference21, List.mem_cons, List.not_mem_nil, or_false] at hc
+        subst hc; cases h
+    all_goals
+      constructor
+      · rintro e ⟨c, hc, h, -⟩
+        simp only [Spec.inference12, Spec.inference16, Spec.inference17, Spec.inference18,
+          Spec.inference20, List.mem_cons, List.not_mem_nil, or_false] at hc
+        subst hc; cases h
+      · rintro e x ⟨c, hc, h, -⟩
+        simp only [Spec.inference12, Spec.inference16, Spec.inference17, Spec.inference18,
+          Spec.inference20, List.mem_cons, List.not_mem_nil, or_false] at hc
+        subst hc; cases h
+  refine ⟨l1_grow (infer_sub r) (infer_new r) ?_ spec.1 spec.2, .inr
+    ⟨l2_grow (infer_sub r) (infer_new r) ?_, .inr ⟨l3_grow (infer_sub r) (infer_new r) ?_ ?_ ?_,
+      .inr ?_⟩⟩⟩
+  · intro k l h; have := hk h; revert this; cases k <;> decide
+  · intro k l h; have := hk h; revert this; cases k <;> decide
+  · intro _ _ _ _ h; exact absurd (hk h) (by decide)
+  · intro _ _ _ _ h; exact absurd (hk h) (by decide)
+  · intro _ _ _ h; exact absurd (hk h) (by decide)
+  obtain ⟨c, hc, h2, h3, h4, h5, h6, h7⟩ := rules4_facts r hr
+  -- the new statement has no new term
+  have hval : c.args.map (PTerm.inst θ') = c.args.map (PTerm.inst θ) := by
+    apply List.map_congr_left
+    intro p hp
+    cases p with
+    | ph => rfl
+    | v x => exact hθ x (h4 x (mem_patVars.2 ⟨c, by simp, hp⟩))
+  have hterms : ∀ x ∈ c.args.map (PTerm.inst θ), ∃ r' l', (modelOf J).stmt r' l' ∧ x ∈ l' := by
+    intro x hx
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hx
+    cases p with
+    | ph => exact absurd hp h5
+    | v x =>
+      obtain ⟨s, hs, ht⟩ := fires_has fires (h4 x (mem_patVars.2 ⟨c, by simp, hp⟩))
+      exact ⟨_, _, ⟨s, hs, rfl, rfl⟩, ht⟩
+  have hnew : ∀ {k l}, NewStmt r θ' k l → k = c.rel ∧ l = c.args.map (PTerm.inst θ) := by
+    rintro k l ⟨c', hc', rfl, rfl⟩
+    rw [hc, List.mem_singleton] at hc'; subst hc'; exact ⟨rfl, hval⟩
+  have hattr : ∀ {k l w}, (modelOf (J ++ r.concl.map fun c => c.toStmt θ' A)).attr k l w →
+      (modelOf J).attr k l w ∨ c.attrs = .attrs ∧ w ∈ A := by
+    rintro k l w ⟨s, hs, h1, h2, hw⟩
+    rcases List.mem_append.1 hs with hs | hs
+    · exact .inl ⟨s, hs, h1, h2, hw⟩
+    · rw [hc] at hs
+      simp only [List.map_cons, List.map_nil, List.mem_singleton] at hs
+      subst hs
+      simp only [Pat.toStmt] at hw
+      split at hw
+      · exact .inr ⟨‹_›, hw⟩
+      · simp at hw
+  have hA : c.attrs = .attrs → ∀ w ∈ A, ∃ r' l', (modelOf J).attr r' l' w := by
+    intro ha w hw
+    obtain ⟨-, p, hp, hpa⟩ := h7 ha
+    obtain ⟨s, hs, -, -, hm⟩ := fires.2 p hp
+    rw [hpa] at hm
+    simp only at hm
+    exact ⟨_, _, s, hs, rfl, rfl, hm ▸ hw⟩
+  constructor
+  · -- nothing new is lacking
+    have term : ∀ {l : List Term}, (∀ x ∈ l, ∃ r' l', (modelOf (J ++ r.concl.map fun c =>
+        c.toStmt θ' A)).stmt r' l' ∧ x ∈ l') → ∀ x ∈ l, ∃ r' l', (modelOf J).stmt r' l' ∧ x ∈ l' := by
+      intro l h x hx
+      obtain ⟨r', l', h1, h2⟩ := h x hx
+      rcases infer_new r h1 with h1 | h1
+      · exact ⟨_, _, h1, h2⟩
+      · obtain ⟨-, rfl⟩ := hnew h1; exact hterms x h2
+    intro x hx
+    cases hx with
+    | stmt a b h n => exact .stmt a b (term h) fun c => n (infer_sub r c)
+    | attr a b h hw n =>
+      refine .attr a b (term h) ?_ fun c => n ?_
+      · obtain ⟨_, _, hw⟩ := hw
+        rcases hattr hw with hw | ⟨ha, hw⟩
+        · exact ⟨_, _, hw⟩
+        · exact hA ha _ hw
+      · obtain ⟨s, hs, h⟩ := c; exact ⟨s, List.mem_append_left _ hs, h⟩
+  · have hlen : (c.args.map (PTerm.inst θ)).length = c.rel.arity := by simpa using h3
+    have hcm : c ∈ r.concl := by rw [hc]; simp
+    by_cases hs : (modelOf J).stmt c.rel (c.args.map (PTerm.inst θ))
+    · -- the statement is there, so an attribute is lacking
+      have : ∃ w, c.attrs = .attrs ∧ w ∈ A ∧
+          ¬ (modelOf J).attr c.rel (c.args.map (PTerm.inst θ)) w := by
+        apply Classical.byContradiction
+        intro hno
+        apply new
+        obtain ⟨s, hs, e1, e2⟩ := hs
+        refine ⟨θ, fun _ _ => rfl, fun c' hc' => ?_⟩
+        rw [hc, List.mem_singleton] at hc'; subst hc'
+        refine ⟨s, hs, e1, e2, fun ha w hw => ?_⟩
+        apply Classical.byContradiction
+        intro hws
+        refine hno ⟨w, ha, hw, ?_⟩
+        rintro ⟨u, hu, e3, e4, hwu⟩
+        have := hJ _ (h7 ha).1 s hs u hu e1 e3 (by rw [e2, e4])
+        subst this; exact hws hwu
+      obtain ⟨w, ha, hw, hn⟩ := this
+      refine ⟨(c.rel, c.args.map (PTerm.inst θ), some w), .attr h2 hlen hterms (hA ha w hw) hn, ?_⟩
+      intro h
+      cases h with
+      | attr _ _ _ _ n =>
+        refine n ⟨_, List.mem_append_right _ (List.mem_map.2 ⟨c, hcm, rfl⟩), rfl, hval, ?_⟩
+        simp only [Pat.toStmt, ha, if_true]; exact hw
+    · refine ⟨(c.rel, c.args.map (PTerm.inst θ), none), .stmt h2 hlen hterms hs, ?_⟩
+      intro h
+      cases h with
+      | stmt _ _ _ n => exact n (hval ▸ infer_add r hcm)
+
+theorem infer_progress (hJ : Keyed J) {r : Inference} (hr : r ∈ Spec.inferences)
+    (fires : Fires J r.nonPh r.hyps θ A)
+    (new : ¬ r.ConclusionHolds J θ A) (hθ : ∀ x ∈ patVars r.hyps, θ' x = θ x) :
+    Progress J (J ++ r.concl.map fun c => c.toStmt θ' A) := by
+  rcases rules_split hr with hr | hr | hr | hr
+  · exact progress1 hr fires new hθ
+  · exact progress2 hr fires new hθ
+  · exact progress3 hr fires new hθ
+  · exact progress4 hJ hr fires new hθ
+
+end
+
 end Prov
