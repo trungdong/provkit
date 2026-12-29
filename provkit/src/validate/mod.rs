@@ -125,3 +125,6 @@ impl Validator {
 pub fn validate(document: &Document) -> Report {
     Validator::new().validate(document)
 }
+
+#[cfg(test)]
+mod tests;

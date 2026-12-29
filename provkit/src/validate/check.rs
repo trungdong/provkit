@@ -88,6 +88,9 @@ impl Order {
 #[derive(Default)]
 pub(super) struct Check<'a> {
     pub(super) merge: Merge<'a>,
+    /// Whether the event graph gets the edges that [`decides`] leaves out,
+    /// which changes no answer. For tests.
+    pub(super) complete: bool,
     /// Per class: the events that take place, as bits of [`Role`], with
     /// [`PASSES`] and [`DECLARED`].
     bits: Vec<u8>,
@@ -393,7 +396,8 @@ impl<'a> Check<'a> {
         }
         self.graph.clear(at(nodes));
         self.edges.clear();
-        for class in 1..number(self.bits.len()) {
+        let whole_lives = if self.complete { self.bits.len() } else { 0 };
+        for class in 1..number(whole_lives) {
             for which in [LIFE_OF_ACTIVITY, LIFE_OF_ENTITY] {
                 let edge = Edge {
                     source: class,
@@ -429,6 +433,9 @@ impl<'a> Check<'a> {
             let there = bits & role != 0 || (order.is_specialization() && bits & PASSES != 0);
             there.then(|| self.first_node[at(class)] + (node_bits(bits) & (role - 1)).count_ones())
         };
+        if !self.complete && !(decides(order.from.role) && decides(order.to.role)) {
+            return;
+        }
         if let (Some(from), Some(to)) = (node(&order.from), node(&order.to)) {
             self.graph.edge(from, to, order.is_strict());
             self.edges.push(edge);
@@ -455,6 +462,25 @@ impl<'a> Check<'a> {
     pub(super) fn row_of(edge: Edge) -> Option<u32> {
         (edge.which < LIFE_OF_ACTIVITY).then_some(edge.source)
     }
+}
+
+/// Whether an event of this role can be on a shortest cycle with a strict
+/// edge. Only starts and generations can:
+///
+/// - What an end precedes is another end of the activity (32) or an
+///   invalidation (44), and what an invalidation precedes is another
+///   invalidation (40, 46). So a cycle through one of them holds nothing but
+///   ends and invalidations, and no strict edge.
+/// - What a usage precedes, besides ends and invalidations, is the generation
+///   `gen2` of a derivation that names it (41). By Inference 11 and
+///   Constraint 23 it is then the usage of `e1` by `a`, so it follows the
+///   starts of `a` (33) and the generations of `e1` (37). Both precede `gen2`
+///   without it, by 34 and by 42.
+///
+/// Constraints 30, 32, 33, 35 to 38, 40, 41, 46, 47 and 49, and one half each
+/// of 34, 43 and 44, therefore decide nothing.
+fn decides(role: Role) -> bool {
+    matches!(role, Role::Generation | Role::Start)
 }
 
 /// The event nodes of a class with these bits.

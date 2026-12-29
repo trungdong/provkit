@@ -113,10 +113,18 @@ impl Row {
                 typed(1, ENTITY);
                 typed(2, ACTIVITY);
             }
+            // The two derivation rules leave out the derivation that
+            // Constraint 51 forbids, with a generation or usage and no
+            // activity.
             Kind::Derivation => {
-                typed(0, ENTITY);
-                typed(1, ENTITY);
-                typed(2, ACTIVITY);
+                let [_, _, activity, generation, usage] = self.args;
+                if activity != NONE {
+                    typed(2, ACTIVITY);
+                }
+                if activity != NONE || (generation == NONE && usage == NONE) {
+                    typed(0, ENTITY);
+                    typed(1, ENTITY);
+                }
             }
             Kind::Attribution => typed(0, ENTITY),
             Kind::Association => {

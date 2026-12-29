@@ -117,7 +117,7 @@ fn shrink<'a>(
 }
 
 /// Whether two failures are about the same thing.
-fn is_same_fault(a: &Failure, b: &Failure) -> bool {
+pub(super) fn is_same_fault(a: &Failure, b: &Failure) -> bool {
     a.rule == b.rule
         && match (&a.cause, &b.cause) {
             (
