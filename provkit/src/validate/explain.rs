@@ -1,5 +1,6 @@
 //! From faults to failures: which statements cause each, and how.
 
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::check::{Check, Edge, End, Fault};
@@ -14,9 +15,11 @@ use crate::{Kind, QName, Record};
 /// A failure that names more statements than this is not made smaller.
 const SHRINK_AT_MOST: usize = 48;
 
-/// Terms an instance's explanations may visit. The first explanation is
-/// always complete. Later ones are dropped when the budget is spent.
-const EXPLANATION_BUDGET: usize = 20_000_000;
+/// The steps that the explanations of one instance may take. A failure is
+/// always explained in full, and once the budget is spent the rest are left
+/// out. Without it, a hundred failures at the end of one long chain would
+/// tell the whole chain a hundred times.
+const EXPLANATION_BUDGET: usize = 1_000_000;
 
 /// What gives an event of a class.
 #[derive(Clone, Copy, Debug)]
@@ -66,10 +69,10 @@ pub(super) fn failures<'a>(
 ) -> bool {
     let faults = check.run(records.iter(), links, limit);
     let mut truncated = faults.truncated;
-    let mut explainer = Explainer::new(check, instance, &faults.faults);
+    let explainer = Explainer::new(check, instance, &faults.faults);
     let mut seen = HashSet::new();
     for fault in &faults.faults {
-        if explainer.work > EXPLANATION_BUDGET {
+        if explainer.work.get() > EXPLANATION_BUDGET {
             truncated = true;
             break;
         }
@@ -102,7 +105,7 @@ fn shrink<'a>(
         let mut kept = failure.statements.clone();
         kept.remove(i);
         let faults = spare.run(kept.iter().map(|&n| &records[n]), links, 1_000);
-        let mut explainer = Explainer::new(spare, failure.instance, &faults.faults);
+        let explainer = Explainer::new(spare, failure.instance, &faults.faults);
         let smaller = faults
             .faults
             .iter()
@@ -145,7 +148,8 @@ struct Explainer<'c, 'a> {
     check: &'c Check<'a>,
     instance: Instance,
     witnesses: Witnesses,
-    work: usize,
+    /// The steps taken so far, against [`EXPLANATION_BUDGET`].
+    work: Cell<usize>,
 }
 
 impl<'c, 'a> Explainer<'c, 'a> {
@@ -154,7 +158,7 @@ impl<'c, 'a> Explainer<'c, 'a> {
             check,
             instance,
             witnesses: Witnesses::default(),
-            work: 0,
+            work: Cell::new(0),
         };
         explainer.find_witnesses(faults);
         explainer
@@ -234,7 +238,7 @@ impl<'c, 'a> Explainer<'c, 'a> {
         }
     }
 
-    fn failure(&mut self, fault: &Fault) -> Failure {
+    fn failure(&self, fault: &Fault) -> Failure {
         let mut draft = Draft::default();
         let (rule, cause) = match fault {
             Fault::Missing { row, position } => {
@@ -285,6 +289,7 @@ impl<'c, 'a> Explainer<'c, 'a> {
     }
 
     fn step(&self, draft: &mut Draft, rule: Rule, fact: Fact, rows: &[u32]) {
+        self.work.set(self.work.get() + 1);
         let mut statements: Vec<usize> = rows.iter().map(|&n| self.record(n)).collect();
         statements.sort_unstable();
         statements.dedup();
@@ -306,11 +311,13 @@ impl<'c, 'a> Explainer<'c, 'a> {
     }
 
     /// Explains why two terms are equal, premises first.
-    fn same(&mut self, draft: &mut Draft, a: u32, b: u32) {
+    fn same(&self, draft: &mut Draft, a: u32, b: u32) {
         let mut wanted = vec![(a, b)];
         let mut steps = Vec::new();
         while let Some((a, b)) = wanted.pop() {
-            let path = self.check.merge.path(a, b, &mut draft.told, &mut self.work);
+            let mut work = self.work.get();
+            let path = self.check.merge.path(a, b, &mut draft.told, &mut work);
+            self.work.set(work);
             for (x, y, reason) in path {
                 steps.push((x, y, reason));
                 if draft.reasons.insert(reason) {
@@ -349,7 +356,7 @@ impl<'c, 'a> Explainer<'c, 'a> {
         }
     }
 
-    fn conflict(&mut self, from: usize, to: usize, draft: &mut Draft) -> (Rule, Cause) {
+    fn conflict(&self, from: usize, to: usize, draft: &mut Draft) -> (Rule, Cause) {
         let clashes = &self.check.merge.clashes[from..to];
         let reason = clashes[0].reason;
         for (a, b) in self.premises(reason) {
@@ -387,7 +394,7 @@ impl<'c, 'a> Explainer<'c, 'a> {
     }
 
     fn shared(
-        &mut self,
+        &self,
         class: u32,
         first: Option<u32>,
         second: u32,
@@ -412,7 +419,7 @@ impl<'c, 'a> Explainer<'c, 'a> {
         (Rule::Constraint(rule), cause)
     }
 
-    fn both(&mut self, class: u32, draft: &mut Draft) -> (Rule, Cause) {
+    fn both(&self, class: u32, draft: &mut Draft) -> (Rule, Cause) {
         let mut terms = [NONE; 2];
         for (term, entity) in terms.iter_mut().zip([true, false]) {
             let witness = self.witnesses.types.get(&(class, entity));
@@ -432,7 +439,7 @@ impl<'c, 'a> Explainer<'c, 'a> {
         (Rule::Constraint(55), Cause::EntityAndActivity { id })
     }
 
-    fn specialization(&mut self, rows: &[u32], draft: &mut Draft) -> (Rule, Cause) {
+    fn specialization(&self, rows: &[u32], draft: &mut Draft) -> (Rule, Cause) {
         let mut entities = Vec::new();
         for (i, &n) in rows.iter().enumerate() {
             self.use_specialization(draft, n);
@@ -452,7 +459,7 @@ impl<'c, 'a> Explainer<'c, 'a> {
         }
     }
 
-    fn member(&mut self, n: u32, draft: &mut Draft) -> (Rule, Cause) {
+    fn member(&self, n: u32, draft: &mut Draft) -> (Rule, Cause) {
         let collection = self.row(n).args[0];
         let mut chain = Vec::new();
         let mut term = collection;
@@ -477,7 +484,7 @@ impl<'c, 'a> Explainer<'c, 'a> {
 
     /// Says how a class comes to have an `entity` statement by Inference 21.
     /// Returns a term of the class in the last specialization.
-    fn inherited(&mut self, draft: &mut Draft, class: u32) -> u32 {
+    fn inherited(&self, draft: &mut Draft, class: u32) -> u32 {
         let mut chain = Vec::new();
         let mut at_class = class;
         let mut term = class;
@@ -514,7 +521,8 @@ impl<'c, 'a> Explainer<'c, 'a> {
         }
     }
 
-    fn order(&mut self, edges: &[Edge], draft: &mut Draft) -> (Rule, Cause) {
+    fn order(&self, edges: &[Edge], draft: &mut Draft) -> (Rule, Cause) {
+        self.work.set(self.work.get() + edges.len());
         // Specializations that follow each other are one step, by Inference
         // 19, and need no event in between. The first edge is a derivation.
         let mut spans: Vec<&[Edge]> = Vec::new();
@@ -603,7 +611,7 @@ impl<'c, 'a> Explainer<'c, 'a> {
     /// the two steps name different events of one entity or activity, these
     /// are one moment.
     fn event_between(
-        &mut self,
+        &self,
         draft: &mut Draft,
         near: &HashMap<Node, Giver>,
         into: End,
@@ -673,7 +681,7 @@ impl<'c, 'a> Explainer<'c, 'a> {
 
     /// Describes the event of `node` that `giver` gives, and why its entity
     /// or activity is the one that `term` stands for.
-    fn event(&mut self, draft: &mut Draft, node: Node, giver: Giver, term: u32) -> Event {
+    fn event(&self, draft: &mut Draft, node: Node, giver: Giver, term: u32) -> Event {
         let (role, class) = node;
         let (row, own) = match giver {
             Giver::Row { row, term, .. } => (row, term),

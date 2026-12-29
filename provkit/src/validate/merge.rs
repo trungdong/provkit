@@ -15,7 +15,7 @@
 //! from which an explanation is read.
 
 use std::collections::HashMap;
-use std::hash::{Hash, Hasher};
+use std::hash::{BuildHasher, BuildHasherDefault, Hash, Hasher, RandomState};
 use std::sync::LazyLock;
 
 use super::rows::{self, ID, NIL, NONE, Row, at, event_key, number};
@@ -25,43 +25,69 @@ use crate::{DateTime, Kind, QName, Record, Value};
 static EMPTY_COLLECTION: LazyLock<QName> =
     LazyLock::new(|| QName::new(PROV, "EmptyCollection").expect("a valid local part"));
 
-/// A name as a hash key. It agrees with the equality of [`QName`], which is
-/// that of the joined IRI, and copies the bytes in blocks.
+/// A name as a hash key, with its hash, so that a growing table does not read
+/// every name again. It agrees with the equality of [`QName`], which is that
+/// of the joined IRI.
 #[derive(Clone, Copy)]
-struct Iri<'a>(&'a QName);
+struct Iri<'a> {
+    hash: u64,
+    name: &'a QName,
+}
+
+impl<'a> Iri<'a> {
+    /// The hash is keyed at random, so names cannot be chosen to collide.
+    fn new(name: &'a QName, keys: &RandomState) -> Self {
+        // In one buffer, so that the hash does not depend on where the name
+        // is split.
+        let mut buffer = [0u8; 128];
+        let (namespace, local) = (name.namespace().as_bytes(), name.local().as_bytes());
+        let length = namespace.len() + local.len();
+        let hash = if let Some(iri) = buffer.get_mut(..length) {
+            iri[..namespace.len()].copy_from_slice(namespace);
+            iri[namespace.len()..].copy_from_slice(local);
+            keys.hash_one(&*iri)
+        } else {
+            keys.hash_one([namespace, local].concat().as_slice())
+        };
+        Iri { hash, name }
+    }
+}
 
 impl PartialEq for Iri<'_> {
     fn eq(&self, other: &Self) -> bool {
-        let (a, b) = (self.0, other.0);
-        if a.local().len() == b.local().len() {
-            a.local() == b.local() && a.namespace() == b.namespace()
-        } else {
-            a == b
-        }
+        let (a, b) = (self.name, other.name);
+        self.hash == other.hash
+            && if a.local().len() == b.local().len() {
+                a.local() == b.local() && a.namespace() == b.namespace()
+            } else {
+                a == b
+            }
     }
 }
 
 impl Eq for Iri<'_> {}
 
 impl Hash for Iri<'_> {
-    // The hasher gets the same calls however the IRI is split.
     fn hash<H: Hasher>(&self, state: &mut H) {
-        let mut buffer = [0u8; 128];
-        let mut filled = 0;
-        for mut part in [self.0.namespace().as_bytes(), self.0.local().as_bytes()] {
-            while !part.is_empty() {
-                let n = part.len().min(buffer.len() - filled);
-                buffer[filled..filled + n].copy_from_slice(&part[..n]);
-                filled += n;
-                part = &part[n..];
-                if filled == buffer.len() {
-                    state.write(&buffer);
-                    filled = 0;
-                }
-            }
-        }
-        state.write(&buffer[..filled]);
-        state.write_u8(0xff);
+        state.write_u64(self.hash);
+    }
+}
+
+/// Passes on the hash that an [`Iri`] holds.
+#[derive(Default)]
+struct Kept(u64);
+
+impl Hasher for Kept {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, _: &[u8]) {
+        unreachable!("an `Iri` writes one `u64`")
+    }
+
+    fn write_u64(&mut self, hash: u64) {
+        self.0 = hash;
     }
 }
 
@@ -139,7 +165,8 @@ impl Told {
 /// The rows and terms of one instance.
 #[derive(Default)]
 pub(super) struct Merge<'a> {
-    names: HashMap<Iri<'a>, u32>,
+    keys: RandomState,
+    names: HashMap<Iri<'a>, u32, BuildHasherDefault<Kept>>,
     times: HashMap<&'a DateTime, u32>,
     /// Row by event key, the labels of the two determining arguments.
     events: HashMap<(u8, u32, u32), u32>,
@@ -178,9 +205,9 @@ pub(super) struct Merge<'a> {
 /// A map without its entries. A table much larger than the next instance
 /// needs is dropped, because clearing one takes time in its capacity and a
 /// document can hold many small bundles after a large one.
-fn reset<K: Eq + Hash, V>(map: &mut HashMap<K, V>, expected: usize) {
+fn reset<K, V, S: Default>(map: &mut HashMap<K, V, S>, expected: usize) {
     if map.capacity() / 8 > expected + 64 {
-        *map = HashMap::new();
+        *map = HashMap::default();
     } else {
         map.clear();
     }
@@ -227,11 +254,12 @@ impl<'a> Merge<'a> {
     }
 
     fn name(&mut self, name: &'a QName) -> u32 {
-        if let Some(&t) = self.names.get(&Iri(name)) {
+        let iri = Iri::new(name, &self.keys);
+        if let Some(&t) = self.names.get(&iri) {
             return t;
         }
         let t = self.term(Origin::Name(name));
-        self.names.insert(Iri(name), t);
+        self.names.insert(iri, t);
         t
     }
 

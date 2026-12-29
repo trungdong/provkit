@@ -1,6 +1,7 @@
 //! Tests of the validator.
 
 mod random;
+mod shapes;
 
 use std::collections::BTreeSet;
 
@@ -180,6 +181,39 @@ fn ends_usages_and_invalidations_decide_nothing() {
         }
     }
     assert!(cycles > 500, "{cycles}");
+}
+
+#[test]
+fn large_documents_of_many_shapes_take_linear_time() {
+    // On the small stack of a test thread, so recursion over the data would
+    // overflow, and with work that is quadratic in the size this would take
+    // hours.
+    for (name, valid, build) in shapes::all(40_000) {
+        let report = validate(&build());
+        assert_eq!(report.is_valid(), valid, "{name}");
+    }
+}
+
+/// Prints the time each shape takes. `PROVKIT_SIZE` sets the number of
+/// statements, which is a million without it.
+#[test]
+#[ignore = "prints timings"]
+fn timings() {
+    let size = std::env::var("PROVKIT_SIZE").map_or(1_000_000, |n| n.parse().unwrap());
+    for (name, _, build) in shapes::all(size) {
+        let document = build();
+        let statements = document.all_records().count();
+        let mut times: Vec<_> = (0..3)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                let report = std::hint::black_box(validate(&document));
+                (start.elapsed(), report.failures.len(), report.truncated)
+            })
+            .collect();
+        times.sort();
+        let (time, failures, truncated) = times[1];
+        println!("{name:45} {statements:>9} {time:>12.3?} {failures:>4} {truncated}");
+    }
 }
 
 /// Compares the verdict on random documents with another validator that reads
