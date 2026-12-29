@@ -1,14 +1,25 @@
 //! Validity by
 //! [PROV-CONSTRAINTS](https://www.w3.org/TR/2013/REC-prov-constraints-20130430/).
 
+mod check;
+mod explain;
+mod graph;
+mod merge;
 mod report;
+mod rows;
+mod rule;
+mod text;
 
 pub use report::{
-    Cause, Difference, Event, EventKind, Fact, Failure, Instance, Precedence, Report, Rule, Step,
-    Term,
+    Cause, Difference, Event, EventKind, Fact, Failure, Instance, Precedence, Report, Step, Term,
 };
+pub use rule::Rule;
 
-use crate::Document;
+use std::collections::HashMap;
+
+use check::Check;
+
+use crate::{Document, QName};
 
 /// Settings of a validation. Start from [`Validator::new`].
 #[derive(Clone, Debug)]
@@ -54,8 +65,58 @@ impl Validator {
     /// Validates the top level and each bundle of `document`.
     #[must_use]
     pub fn validate(&self, document: &Document) -> Report {
-        let _ = (document, self.max_failures, self.links);
-        unimplemented!("the validator's engine is not written yet")
+        let mut report = Report::default();
+        self.repeated_bundles(document, &mut report);
+        let mut check = Check::default();
+        let mut spare = Check::default();
+        let bundles = (0..document.bundles.len()).map(Instance::Bundle);
+        for instance in std::iter::once(Instance::TopLevel).chain(bundles) {
+            // One more than fits tells a full report from a cut one.
+            let limit = (self.max_failures + 1).saturating_sub(report.failures.len());
+            if limit == 0 {
+                break;
+            }
+            report.truncated |= explain::failures(
+                &mut check,
+                &mut spare,
+                instance.records(document),
+                instance,
+                self.links,
+                limit,
+                &mut report.failures,
+            );
+        }
+        if report.failures.len() > self.max_failures {
+            report.failures.truncate(self.max_failures);
+            report.truncated = true;
+        }
+        report
+    }
+
+    /// Section 7.2: no two bundles have one identifier.
+    fn repeated_bundles(&self, document: &Document, report: &mut Report) {
+        let mut positions: HashMap<&QName, Vec<usize>> = HashMap::new();
+        for (i, bundle) in document.bundles.iter().enumerate() {
+            positions.entry(&bundle.id).or_default().push(i);
+        }
+        let mut repeated: Vec<_> = positions
+            .into_iter()
+            .filter(|(_, at)| at.len() > 1)
+            .collect();
+        repeated.sort_unstable_by_key(|(_, at)| at[0]);
+        let failures = repeated.into_iter().take(self.max_failures + 1);
+        report
+            .failures
+            .extend(failures.map(|(id, bundles)| Failure {
+                instance: Instance::Document,
+                rule: Rule::DistinctBundles,
+                cause: Cause::RepeatedBundle {
+                    id: id.clone(),
+                    bundles,
+                },
+                steps: Vec::new(),
+                statements: Vec::new(),
+            }));
     }
 }
 

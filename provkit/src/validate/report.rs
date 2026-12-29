@@ -1,5 +1,6 @@
 //! What a validation reports: failures as data, with record positions.
 
+use super::rule::Rule;
 use crate::{DateTime, Document, FormalAttr, Kind, QName, Record};
 
 /// The answer to one validation.
@@ -30,6 +31,8 @@ impl Report {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Instance {
+    /// The document as a whole, for the identifiers of its bundles.
+    Document,
     /// The records outside every bundle, [`Document::records`].
     TopLevel,
     /// `document.bundles[i]`, counted from 0. Bundles that share an
@@ -43,30 +46,11 @@ impl Instance {
     #[must_use]
     pub fn records(self, document: &Document) -> &[Record] {
         match self {
+            Instance::Document => &[],
             Instance::TopLevel => &document.records,
             Instance::Bundle(i) => document.bundles.get(i).map_or(&[], |b| &b.records),
         }
     }
-}
-
-/// A clause of the specification. The number is the one PROV-CONSTRAINTS
-/// prints, where definitions, inferences and constraints share one count
-/// from 1 to 56.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[non_exhaustive]
-pub enum Rule {
-    /// Definitions 1 to 4.
-    Definition(u8),
-    /// Inferences 5 to 21.
-    Inference(u8),
-    /// Constraints 22 to 56.
-    Constraint(u8),
-    /// Section 7.2: the bundles of a document have different identifiers.
-    DistinctBundles,
-    /// PROV-LINKS section 5: a mention is a specialization.
-    MentionSpecialization,
-    /// PROV-LINKS section 5: an entity is the subject of one mention.
-    UniqueMention,
 }
 
 /// One reason a document is invalid.
@@ -226,9 +210,8 @@ pub struct Event {
     pub object: Option<QName>,
     /// The activity of a usage, when one is named.
     pub activity: Option<QName>,
-    /// The statement that states or implies the event, unless it is implied
-    /// by an entity or activity statement found through `steps`.
-    pub statement: Option<usize>,
+    /// The statement that states or implies the event.
+    pub statement: usize,
 }
 
 /// One event comes before another.
@@ -243,9 +226,11 @@ pub struct Precedence {
     pub strict: bool,
     /// The constraint that orders them.
     pub rule: Rule,
-    /// The statement the constraint is applied to, or `None` for
-    /// Constraints 30 and 36, which hold for every activity and entity.
-    pub statement: Option<usize>,
+    /// The statements the constraint is applied to, besides those of the two
+    /// events. Empty for Constraints 30 and 36, which hold for every
+    /// activity and entity, and more than one only where Inference 19 chains
+    /// specializations.
+    pub statements: Vec<usize>,
 }
 
 /// One step of an explanation: `statements` give `fact` by `rule`.
@@ -269,8 +254,15 @@ pub enum Fact {
     /// A specialization of a declared entity counts as declared, with that
     /// entity's attributes (Inference 21).
     Declared(Option<QName>),
-    /// An event takes place (Inferences 7 to 11 and 13).
+    /// The statement implies one of this kind: the usage and generation of a
+    /// derivation (Inference 11), the association of a delegation (14), the
+    /// influence of another relation (15) and the specialization of a mention
+    /// (PROV-LINKS).
+    Implied(Kind),
+    /// A statement implies an event (Inferences 7 to 11 and 13).
     Occurs(Event),
+    /// Two events are one moment (Constraints 31, 32, 39 and 40).
+    Simultaneous(Event, Event),
     /// The identifier names an entity (true) or an activity (false).
     Typed {
         /// The identifier.
