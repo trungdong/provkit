@@ -54,14 +54,14 @@ end Closure
 variable. -/
 def derivationEvents (n : Nat) : Inst → Inst
   | [] => []
-  | s :: I =>
-    match s with
+  | s :: I => ofStmt s ++ derivationEvents (n + 2) I
+where
+  ofStmt : Stmt → Inst
     | ⟨.wasDerivedFrom, [_, e2, e1, a, g, u], _⟩ =>
       if a ≠ .ph ∧ g ≠ .ph ∧ u ≠ .ph then
-        ⟨.used, [u, a, e1, .var n], []⟩ :: ⟨.wasGeneratedBy, [g, e2, a, .var (n + 1)], []⟩ ::
-          derivationEvents (n + 2) I
-      else derivationEvents n I
-    | _ => derivationEvents n I
+        [⟨.used, [u, a, e1, .var n], []⟩, ⟨.wasGeneratedBy, [g, e2, a, .var (n + 1)], []⟩]
+      else []
+    | _ => []
 
 /-- The relations of inference 15. In each of them the influence is the identifier with the next
 two arguments. -/
@@ -256,6 +256,10 @@ def fastValid (I : Inst) : Bool :=
   match mergeAll (core (expand I)) with
   | none => false
   | some B => (failures B).all fun f => !f.2
+
+/-- **The fast method for documents**: every instance by itself, and no bundle named twice. -/
+def docFastValid (D : Doc) : Bool :=
+  fastValid D.top && D.bundles.all (fun b => fastValid b.2) && decide (D.bundles.map (·.1)).Nodup
 
 /-! ## Well-formed input -/
 
