@@ -13,3 +13,4 @@ import ProvConstraints.Closure
 import ProvConstraints.Acyclic
 import ProvConstraints.Checks
 import ProvConstraints.NoPh
+import ProvConstraints.Agree
