@@ -11,3 +11,4 @@ import ProvConstraints.Types
 import ProvConstraints.Saturate
 import ProvConstraints.Closure
 import ProvConstraints.Acyclic
+import ProvConstraints.Checks
