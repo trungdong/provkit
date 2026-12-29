@@ -15,3 +15,4 @@ import ProvConstraints.Checks
 import ProvConstraints.NoPh
 import ProvConstraints.Agree
 import ProvConstraints.Terminate
+import ProvConstraints.Main

@@ -946,4 +946,262 @@ theorem infer_progress (hJ : Keyed J) {r : Inference} (hr : r ∈ Spec.inference
 
 end
 
+/-! ## Variables -/
+
+theorem unifyAll_id : ∀ {l : List (Term × Term)} {S : Subst}, unifyAll l = some S →
+    (∀ p ∈ l, p.1 = p.2) → ∀ x, S.app x = x
+  | [], S, h, _, x => by simp [unifyAll] at h; subst h; exact Subst.app_id x
+  | (a, b) :: rest, S, h, hl, x => by
+    rw [unifyAll] at h
+    split at h
+    · cases h
+    · rename_i S1 h1
+      split at h
+      · cases h
+      · rename_i T h2
+        cases h
+        have hS1 : ∀ x, S1.app x = x := unify_absorb (g := id) h1 (hl (a, b) (by simp))
+        rw [Subst.app_comp, hS1]
+        exact unifyAll_id h2 (by
+          intro p hp
+          obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hp
+          simp only [hS1]; exact hl q (by simp [hq])) x
+  termination_by l => l.length
+
+/-- A unifier of different terms removes a variable. -/
+theorem unifyAll_removes' : ∀ {l : List (Term × Term)} {S : Subst}, unifyAll l = some S →
+    (∃ p ∈ l, p.1 ≠ p.2) → ∃ n, (∃ p ∈ l, p.1 = .var n ∨ p.2 = .var n) ∧ ∀ x, S.app x ≠ .var n
+  | [], _, _, h => by simp at h
+  | (a, b) :: rest, S, h, hl => by
+    rw [unifyAll] at h
+    split at h
+    · cases h
+    · rename_i S1 h1
+      split at h
+      · cases h
+      · rename_i T h2
+        cases h
+        by_cases hab : a = b
+        · have hS1 : ∀ x, S1.app x = x := unify_absorb (g := id) h1 hab
+          have hr : (rest.map fun p => (S1.app p.1, S1.app p.2)) = rest := by simp [hS1]
+          rw [hr] at h2
+          obtain ⟨p, hp, hne⟩ := hl
+          rcases List.mem_cons.1 hp with rfl | hp
+          · exact absurd hab hne
+          obtain ⟨n, ⟨q, hq, hn⟩, h3⟩ := unifyAll_removes' h2 ⟨p, hp, hne⟩
+          exact ⟨n, ⟨q, by simp [hq], hn⟩, fun x => by rw [Subst.app_comp]; exact h3 _⟩
+        · obtain ⟨n, hn, h3⟩ := unify_removes h1 hab
+          refine ⟨n, ⟨(a, b), by simp, hn⟩, fun x => ?_⟩
+          rw [Subst.app_comp]
+          refine unifyAll_preserves (P := fun t => t ≠ .var n) h2 ?_ (h3 x)
+          intro p hp
+          obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hp
+          exact ⟨h3 _, h3 _⟩
+  termination_by l => l.length
+
+/-- After substituting a unifier of different terms of `J`, fewer variables are needed. -/
+theorem fewer_vars {J J' : Inst} {l : List (Term × Term)} {S : Subst} (h : unifyAll l = some S)
+    (hne : ∃ p ∈ l, p.1 ≠ p.2) (hl : ∀ p ∈ l, J.Has p.1 ∧ J.Has p.2)
+    (hJ : ∀ t, J'.Has t → ∃ u, J.Has u ∧ S.app u = t) {L : List Nat} (hL : J.VarsIn L) :
+    ∃ L', L'.length < L.length ∧ J'.VarsIn L' := by
+  obtain ⟨n, ⟨p, hp, hn⟩, hr⟩ := unifyAll_removes' h hne
+  have hnJ : J.Has (.var n) := by
+    have := hl p hp
+    rcases hn with hn | hn <;> rw [hn] at this
+    · exact this.1
+    · exact this.2
+  refine ⟨L.filter (· ≠ n), List.length_filter_lt_length_iff_exists.2 ⟨n, hL n hnJ, by simp⟩, ?_⟩
+  intro m hm
+  obtain ⟨u, hu, he⟩ := hJ _ hm
+  have h1 : m ≠ n := fun h' => hr u (by rw [he, h'])
+  have h2 : J.Has (.var m) :=
+    unifyAll_preserves (P := fun t => ∀ k, t = .var k → J.Has (.var k)) h
+      (fun p hp => ⟨fun k hk => hk ▸ (hl p hp).1, fun k hk => hk ▸ (hl p hp).2⟩)
+      (x := u) (fun k hk => hk ▸ hu) m he
+  simp [hL m h2, h1]
+
+theorem Image.has {f : Term → Term} {J J' : Inst} (h : Image f J J') {t : Term} (ht : J'.Has t) :
+    ∃ u, J.Has u ∧ f u = t := by
+  obtain ⟨s, hs, ht⟩ := ht
+  obtain ⟨l, ⟨u, hu, -, rfl⟩, e⟩ := h.back ⟨s, hs, rfl, rfl⟩
+  rw [e] at ht
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.1 ht
+  exact ⟨x, ⟨u, hu, hx⟩, rfl⟩
+
+/-- The six numbers of an instance are at most these. -/
+structure Bounds (J : Inst) (n1 n2 n3 n4 n5 n6 : Nat) : Prop where
+  l1 : Cov (L1 (modelOf J).stmt) n1
+  l2 : Cov (L2 (modelOf J).stmt) n2
+  l3 : Cov (L3 (modelOf J).stmt) n3
+  l4 : Cov (L4 (modelOf J).stmt (modelOf J).attr) n4
+  vars : ∃ L, L.length ≤ n5 ∧ J.VarsIn L
+  stmts : J.length ≤ n6
+
+/-- A uniqueness constraint or a key applies: a failure, or a step after which the first four numbers
+have not grown, and there are fewer variables, or as many variables and fewer statements. -/
+theorem merge_progress {J : Inst} (h : (∃ r ∈ Spec.uniqueness, ∃ θ A, Fires J [] r.hyps θ A ∧
+      θ r.left ≠ θ r.right) ∨ ∃ r ∈ Spec.keyRelations, ∃ id as bs A B I',
+      J.Perm (⟨r, id :: as, A⟩ :: ⟨r, id :: bs, B⟩ :: I'))
+    (hlen : ∀ s ∈ J, s.args.length = s.rel.arity) :
+    Fails J ∨ ∃ J', Step J J' ∧ (∃ f, Image f J J') ∧
+      ((∀ L, J.VarsIn L → ∃ L', L'.length < L.length ∧ J'.VarsIn L') ∨
+        (∀ L, J.VarsIn L → J'.VarsIn L) ∧ J'.length < J.length) := by
+  rcases h with ⟨r, hr, θ, A, fires, hne⟩ | ⟨r, hr, id, as, bs, A, B, I', occ⟩
+  · cases hS : unify (θ r.left) (θ r.right) with
+    | none => exact .inl (.unique r hr θ A fires hS)
+    | some S =>
+      refine .inr ⟨_, .unique r hr θ A fires hne S hS, ⟨_, image_inst S J⟩, .inl fun L hL => ?_⟩
+      have hc : ∀ r ∈ Spec.uniqueness, r.left ∈ patVars r.hyps ∧ r.right ∈ patVars r.hyps := by decide
+      refine fewer_vars (l := [(θ r.left, θ r.right)]) (S := S) ?_ ⟨_, .head _, hne⟩ ?_
+        (fun t ht => (image_inst S J).has ht) hL
+      · simp only [unifyAll, hS, List.map_nil]
+        congr 1; funext x; exact Subst.app_id _
+      · intro p hp
+        rw [List.mem_singleton] at hp
+        subst hp
+        exact ⟨fires_has fires (hc r hr).1, fires_has fires (hc r hr).2⟩
+  · cases hS : unifyAll ((id :: as).zip (id :: bs)) with
+    | none => exact .inl (.merge r hr id as bs A B I' occ hS)
+    | some S =>
+      have m1 : (⟨r, id :: as, A⟩ : Stmt) ∈ J := occ.mem_iff.2 (by simp)
+      have m2 : (⟨r, id :: bs, B⟩ : Stmt) ∈ J := occ.mem_iff.2 (by simp)
+      have hl : (id :: as).length = (id :: bs).length := (hlen _ m1).trans (hlen _ m2).symm
+      have hab : (id :: as).map S.app = (id :: bs).map S.app := by
+        have hu := unifyAll_unifies hS
+        apply eq_of_zip (by simpa using hl)
+        intro p hp
+        rw [List.zip_map] at hp
+        obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hp
+        exact hu q hq
+      have im := image_merge occ hab
+      refine .inr ⟨_, .merge r hr id as bs A B I' occ S hS, ⟨_, im⟩, ?_⟩
+      by_cases he : ∃ p ∈ (id :: as).zip (id :: bs), p.1 ≠ p.2
+      · refine .inl fun L hL => fewer_vars hS he ?_ (fun t ht => im.has ht) hL
+        intro p hp
+        exact ⟨⟨_, m1, (List.of_mem_zip hp).1⟩, ⟨_, m2, (List.of_mem_zip hp).2⟩⟩
+      · have hid := unifyAll_id hS fun p hp => Classical.byContradiction fun h => he ⟨p, hp, h⟩
+        refine .inr ⟨fun L hL n hn => ?_, ?_⟩
+        · obtain ⟨u, hu, e⟩ := im.has hn
+          rw [hid] at e; subst e; exact hL n hu
+        · rw [occ.length_eq]; simp [Subst.inst]
+
+/-- When neither applies, an identifier has one statement of each relation. -/
+theorem keyed_of_no_merge {J : Inst} (h : ¬ ∃ r ∈ Spec.keyRelations, ∃ id as bs A B I',
+      J.Perm (⟨r, id :: as, A⟩ :: ⟨r, id :: bs, B⟩ :: I'))
+    (hlen : ∀ s ∈ J, s.args.length = s.rel.arity) : Keyed J := by
+  rintro r hr ⟨r1, as, A⟩ hs ⟨r2, bs, B⟩ ht rs rt he
+  simp only at rs rt he
+  subst rs rt
+  apply Classical.byContradiction
+  intro hne
+  obtain ⟨N', hp⟩ := exists_perm hs ht hne
+  cases as with
+  | nil =>
+    have := hlen _ hs
+    revert this; cases r2 <;> simp [Rel.arity]
+  | cons i as =>
+    obtain ⟨bs, rfl⟩ := head?_eq_some he.symm
+    exact h ⟨_, hr, i, as, bs, A, B, N', hp⟩
+
+theorem steps_head {I J K : Inst} (h : Step I J) (h' : Steps J K) : Steps I K := by
+  induction h' with
+  | refl => exact .tail (.refl _) h
+  | tail _ hs ih => exact .tail ih hs
+
+theorem step_length {J J' : Inst} (h : Step J J') (hlen : ∀ s ∈ J, s.args.length = s.rel.arity) :
+    ∀ s ∈ J', s.args.length = s.rel.arity := by
+  have sub : ∀ (S : Subst) (I : Inst), (∀ s ∈ I, s.args.length = s.rel.arity) →
+      ∀ s ∈ S.inst I, s.args.length = s.rel.arity := by
+    intro S I h s hs
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hs
+    simpa [Subst.stmt] using h u hu
+  cases h with
+  | infer r hr θ θ' A _ _ _ =>
+    have hc : ∀ r ∈ Spec.inferences, ∀ c ∈ r.concl, c.args.length = c.rel.arity := by decide
+    intro s hs
+    rcases List.mem_append.1 hs with hs | hs
+    · exact hlen s hs
+    · obtain ⟨c, h, rfl⟩ := List.mem_map.1 hs
+      simpa [Pat.toStmt] using hc r hr c h
+  | unique r hr θ A _ _ S _ => exact sub S J hlen
+  | merge r hr id as bs A B I' occ S _ =>
+    intro s hs
+    rcases List.mem_cons.1 hs with rfl | hs
+    · simpa [Subst.stmt] using hlen _ (occ.mem_iff.2 List.mem_cons_self)
+    · exact sub S I' (fun s hs => hlen s (occ.mem_iff.2 (by simp [hs]))) s hs
+
+theorem terminates_bounds (n1 n2 n3 n4 n5 n6 : Nat) (J : Inst) (hb : Bounds J n1 n2 n3 n4 n5 n6)
+    (hlen : ∀ s ∈ J, s.args.length = s.rel.arity) : ∃ N, Steps J N ∧ (Normal N ∨ Fails N) := by
+  by_cases hm : (∃ r ∈ Spec.uniqueness, ∃ θ A, Fires J [] r.hyps θ A ∧ θ r.left ≠ θ r.right) ∨
+      ∃ r ∈ Spec.keyRelations, ∃ id as bs A B I',
+        J.Perm (⟨r, id :: as, A⟩ :: ⟨r, id :: bs, B⟩ :: I')
+  · rcases merge_progress hm hlen with hf | ⟨J', hs, ⟨f, im⟩, hp⟩
+    · exact ⟨J, .refl _, .inr hf⟩
+    · obtain ⟨L, hL1, hL2⟩ := hb.vars
+      rcases hp with hp | ⟨hp1, hp2⟩
+      · obtain ⟨L', h1, h2⟩ := hp L hL2
+        have lt : L'.length < n5 := Nat.lt_of_lt_of_le h1 hL1
+        obtain ⟨N, hN, h⟩ := terminates_bounds n1 n2 n3 n4 L'.length J'.length J'
+          ⟨im.l1 hb.l1, im.l2 hb.l2, im.l3 hb.l3, im.l4 hb.l4, ⟨L', Nat.le_refl _, h2⟩,
+            Nat.le_refl _⟩ (step_length hs hlen)
+        exact ⟨N, steps_head hs hN, h⟩
+      · have lt : J'.length < n6 := Nat.lt_of_lt_of_le hp2 hb.stmts
+        obtain ⟨N, hN, h⟩ := terminates_bounds n1 n2 n3 n4 n5 J'.length J'
+          ⟨im.l1 hb.l1, im.l2 hb.l2, im.l3 hb.l3, im.l4 hb.l4, ⟨L, hL1, hp1 L hL2⟩,
+            Nat.le_refl _⟩ (step_length hs hlen)
+        exact ⟨N, steps_head hs hN, h⟩
+  · have hu : ∀ r ∈ Spec.uniqueness, ∀ θ A, Fires J [] r.hyps θ A → θ r.left = θ r.right := by
+      intro r hr θ A hf
+      exact Classical.byContradiction fun h => hm (.inl ⟨r, hr, θ, A, hf, h⟩)
+    have hk := keyed_of_no_merge (fun h => hm (.inr h)) hlen
+    by_cases hi : ∃ r ∈ Spec.inferences, ∃ θ A, Fires J r.nonPh r.hyps θ A ∧ ¬ r.ConclusionHolds J θ A
+    · obtain ⟨r, hr, θ, A, fires, new⟩ := hi
+      obtain ⟨θ', fresh⟩ := exists_fresh r J θ
+      have hs : Step J _ := .infer r hr θ θ' A fires new fresh
+      obtain ⟨p1, hp⟩ := infer_progress hk hr fires new fresh.1
+      have hl' := step_length hs hlen
+      obtain ⟨⟨m1, c1⟩, ⟨m2, c2⟩, ⟨m3, c3⟩, m4, c4⟩ :=
+        exists_cov (J ++ r.concl.map fun c => c.toStmt θ' A)
+      have hv : ∃ L, L.length ≤ (List.range (Inst.bound (J ++ r.concl.map fun c =>
+          c.toStmt θ' A))).length ∧ Inst.VarsIn (J ++ r.concl.map fun c => c.toStmt θ' A) L :=
+        ⟨_, Nat.le_refl _, varsIn_bound _⟩
+      rcases hp with ⟨y, hy, hn⟩ | ⟨p2, ⟨y, hy, hn⟩ | ⟨p3, ⟨y, hy, hn⟩ | ⟨p4, y, hy, hn⟩⟩⟩
+      · obtain ⟨k, lt, ck⟩ := hb.l1.strict p1 hy hn
+        obtain ⟨N, hN, h⟩ := terminates_bounds k m2 m3 m4 _ _ _
+          ⟨ck, c2, c3, c4, hv, Nat.le_refl _⟩ hl'
+        exact ⟨N, steps_head hs hN, h⟩
+      · obtain ⟨k, lt, ck⟩ := hb.l2.strict p2 hy hn
+        obtain ⟨N, hN, h⟩ := terminates_bounds n1 k m3 m4 _ _ _
+          ⟨hb.l1.mono p1, ck, c3, c4, hv, Nat.le_refl _⟩ hl'
+        exact ⟨N, steps_head hs hN, h⟩
+      · obtain ⟨k, lt, ck⟩ := hb.l3.strict p3 hy hn
+        obtain ⟨N, hN, h⟩ := terminates_bounds n1 n2 k m4 _ _ _
+          ⟨hb.l1.mono p1, hb.l2.mono p2, ck, c4, hv, Nat.le_refl _⟩ hl'
+        exact ⟨N, steps_head hs hN, h⟩
+      · obtain ⟨k, lt, ck⟩ := hb.l4.strict p4 hy hn
+        obtain ⟨N, hN, h⟩ := terminates_bounds n1 n2 n3 k _ _ _
+          ⟨hb.l1.mono p1, hb.l2.mono p2, hb.l3.mono p3, ck, hv, Nat.le_refl _⟩ hl'
+        exact ⟨N, steps_head hs hN, h⟩
+    · refine ⟨J, .refl _, .inl ⟨fun J' hs => ?_, fun hf => ?_⟩⟩
+      · cases hs with
+        | infer r hr θ θ' A fires new _ => exact hi ⟨r, hr, θ, A, fires, new⟩
+        | unique r hr θ A fires ne => exact ne (hu r hr θ A fires)
+        | merge r hr id as bs A B I' occ => exact hm (.inr ⟨r, hr, id, as, bs, A, B, I', occ⟩)
+      · cases hf with
+        | unique r hr θ A fires hS =>
+          rw [hu r hr θ A fires] at hS
+          obtain ⟨S, h⟩ := unify_some (M := modelOf J) (g := id) ⟨fun _ => rfl, rfl⟩
+            (t := θ r.right) (u := θ r.right) rfl
+          rw [hS] at h; cases h
+        | merge r hr id as bs A B I' occ => exact hm (.inr ⟨r, hr, id, as, bs, A, B, I', occ⟩)
+  termination_by (n1, n2, n3, n4, n5, n6)
+
+/-- **Normalization terminates**: some sequence of steps from `J` ends in a normal form or in a
+failure. -/
+theorem terminates {J : Inst} (hlen : ∀ s ∈ J, s.args.length = s.rel.arity) :
+    ∃ N, Steps J N ∧ (Normal N ∨ Fails N) := by
+  obtain ⟨⟨m1, c1⟩, ⟨m2, c2⟩, ⟨m3, c3⟩, m4, c4⟩ := exists_cov J
+  exact terminates_bounds m1 m2 m3 m4 _ _ J
+    ⟨c1, c2, c3, c4, ⟨_, Nat.le_refl _, varsIn_bound J⟩, Nat.le_refl _⟩ hlen
+
 end Prov
