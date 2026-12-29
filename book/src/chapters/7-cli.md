@@ -20,20 +20,20 @@ comparison renders against.
 
 ### provkit-cli/src/main.rs
 
-The file declares two private modules, `compare` and `format`, and
+The file declares three private modules, `compare`, `format` and `validate`, and
 holds the argument definitions, `main`, the shared reader and the
 `convert` command. Above the span, `Cli` derives clap's `Parser` and
 carries `#[command(name = "provkit", version, about)]`. `version`
 with no value takes the crate's version and `about` with no value
 takes the crate's description from `Cargo.toml`, so `provkit --help`
-opens with "Command-line tool to convert and compare W3C PROV
+opens with "Command-line tool to convert, compare and validate W3C PROV
 documents". Its one field is the subcommand.
 
 ```rust,ignore
 {{#include ../../../provkit-cli/src/main.rs:command}}
 ```
 
-The derive of `Subcommand` makes `convert` and `compare` from the two
+The derive of `Subcommand` makes `convert`, `compare` and `validate` from the three
 variants, lower-cased, and each variant carries the struct of its
 arguments. The doc comment on a variant is its help. `provkit compare
 -h` prints the first paragraph, without its full stop, and `provkit
@@ -47,7 +47,7 @@ positional `input` is a `PathBuf`, and `#[arg(short, long)]` makes
 flags name their letters, `-f` for `--from` and `-t` for `--to`, and
 are `Option<Format>` with `value_enum`, so clap lists `json` and
 `provn` as the possible values and refuses any other spelling.
-`CompareArgs` lives in `compare.rs`.
+`CompareArgs` lives in `compare.rs` and `ValidateArgs` in `validate.rs`.
 
 ```rust,ignore
 {{#include ../../../provkit-cli/src/main.rs:main}}
@@ -58,7 +58,7 @@ arguments, and on a usage error or `--help` clap prints its own
 message and exits before the function continues. The first `match`
 dispatches on the subcommand. `convert` returns `Result<()>`, and
 `map(|()| ExitCode::SUCCESS)` turns its success into a code, while
-`compare::run` returns `Result<ExitCode>` because it has two
+`compare::run` and `validate::run` return `Result<ExitCode>` because each has two
 successful outcomes. The second `match` is the whole error policy of
 the binary. An `Ok` code is returned as it is, and an `Err` is printed
 on standard error as `provkit: ` followed by the error in its `{:#}`
@@ -203,6 +203,15 @@ it builds the heading that
 below describes, the keyword, the
 identifier and the offending name as `<IRI>`, ending in `// not valid
 PROV-N`, and any other error is returned.
+
+### provkit-cli/src/validate.rs
+
+`validate::run` reads each file in turn, passes the document to
+[`Validator`](../api/provkit/validate/struct.Validator.html) and prints the
+report as text or, with `--json`, as one object of an array. A file that
+cannot be read is reported on standard error and does not stop the others,
+so the exit code is 2 when a file was not read, else 1 when a document is
+invalid, else 0. `validate_exits_0_1_or_2` checks the three.
 
 ## Why this shape
 

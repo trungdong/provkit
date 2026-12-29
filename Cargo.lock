@@ -293,6 +293,7 @@ dependencies = [
  "clap",
  "predicates",
  "provkit",
+ "serde_json",
 ]
 
 [[package]]

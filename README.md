@@ -67,9 +67,15 @@ provkit compare --unified a.json b.provn
 
 # Name the format of both sides
 provkit compare -f json a.txt b.txt
+
+# Check files against PROV-CONSTRAINTS and explain each problem
+provkit validate a.json b.provn
+
+# The same as JSON
+provkit validate --json a.json b.provn
 ```
 
-Input format comes from `-f json|provn` (on `compare`, for both sides), else
+Input format comes from `-f json|provn` (on `compare`, for both sides, and on `validate`, for every file), else
 the file extension, else the content. The sniffer treats `document` followed
 by whitespace, a comment or the end of input as PROV-N, and `{` as
 PROV-JSON. A comment glued to the keyword is part of the name in PROV-N, so
@@ -89,11 +95,11 @@ quietly.
 
 | Exit code | Meaning |
 |---|---|
-| 0 | `convert` succeeded, or `compare` found the documents equal |
-| 1 | `compare` found a difference |
+| 0 | `convert` succeeded, `compare` found the documents equal, or `validate` found every document valid |
+| 1 | `compare` found a difference, or `validate` found a document invalid |
 | 2 | Any error: a usage error, a file that cannot be read or written, a format that cannot be told, a syntax error, a document the output format cannot hold, or with `--unified` a unification failure |
 
-An error with a position, in either format, is printed as `file:line:column: message`. `compare` takes `-` for standard input on one side.
+An error with a position, in either format, is printed as `file:line:column: message`. `compare` takes `-` for standard input on one side, and `validate` for one file. `validate` goes on after a file that it cannot read.
 
 ## Library
 
@@ -131,6 +137,9 @@ lists.
 expressions left out. The API reference is on
 [docs.rs](https://docs.rs/provkit), and `cargo doc --open -p provkit` builds
 it locally.
+
+`provkit::validate::validate` checks a document against PROV-CONSTRAINTS. Its
+report names the rule behind each failure and the statements that cause it.
 
 ## Conformance
 

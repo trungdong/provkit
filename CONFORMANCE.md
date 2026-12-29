@@ -5,7 +5,7 @@ How provkit 0.1.0 relates to the W3C PROV Recommendations and to
 3.3.1
 (`prov` on PyPI) and to
 [ProvToolbox](https://lucmoreau.github.io/ProvToolbox/)
-2.5.0. Four sections follow, then a note
+2.5.0. Five sections follow, then a note
 on the corpus the tests read.
 
 - Departures from the Recommendations: behaviour that differs from the
@@ -25,6 +25,7 @@ on the corpus the tests read.
   between the two tools meets, each from a run against `provconvert` 2.5.0.
 - Implementation limits: what the library does not do, and choices that
   a caller might not expect.
+- Validation: where each rule of PROV-CONSTRAINTS is implemented.
 
 Each row gives the behaviour, the reason and the test, written as the test
 name in backticks and its file in parentheses. Files are under `provkit/` unless noted. A row that cites
@@ -128,9 +129,9 @@ provkit's PROV-N from `provconvert -infile <original> -compare <provkit's PROV-N
 
 | Behaviour | Reason | Test |
 |---|---|---|
-| PROV-N section 3.7.5, Table 2 (a generation, usage, start, end, invalidation or association with none of its optional elements, such as `wasGeneratedBy(ex:e)`) is a PROV-DM rule that the Recommendation calls syntactically correct. Both profiles accept such forms and the library does not check the rule. | A syntax reader follows the grammar. The rule belongs to validation, which 0.1.0 does not implement. | `probes_read_as_the_grammar_requires` (gen_arity_1.provn, association_1.provn) |
+| PROV-N section 3.7.5, Table 2 (a generation, usage, start, end, invalidation or association with none of its optional elements, such as `wasGeneratedBy(ex:e)`) is a PROV-DM rule that the Recommendation calls syntactically correct. Both profiles accept such forms and the library does not check the rule. | A syntax reader follows the grammar. The rule is PROV-DM's, and `validate` does not check it either, because no clause of PROV-CONSTRAINTS asks for it. | `probes_read_as_the_grammar_requires` (gen_arity_1.provn, association_1.provn) |
 | Every formal attribute is an `Option`. `Record::from_parts`, both readers, both writers and `unified()` refuse a record that lacks a mandatory party of `hadMember`, `alternateOf`, `specializationOf` or `mentionOf`. `Default` still reads `-` in a required position of any other relation, and `Strict` rejects it because the grammar does. | A document with missing arguments reads, except where a relation lacks a mandatory party. A statement that names a PROV relation and lacks a mandatory party is malformed, and provkit reports a malformed statement as an error. Only extensibility expressions, which the grammar allows, are left out. | `from_parts_rejects_bad_parts`, `from_parts_builds_every_kind_empty`, `from_parts_refuses_each_absent_mandatory_party` (src/record/tests.rs), `profiles` (src/provn/parser/tests.rs), `a_relation_without_a_mandatory_party_is_refused` (src/json/read/tests.rs), `a_hand_built_relation_without_a_party_is_refused` (src/json/write.rs, src/provn/write/tests.rs), `a_hand_built_relation_without_a_party_is_refused_but_a_mention_needs_no_bundle` (src/unify/tests.rs) |
-| Not implemented: a builder API, an index, query and store, [PROV-JSONLD](https://www.w3.org/submissions/prov-jsonld/), [PROV-XML](https://www.w3.org/TR/prov-xml/), [PROV-O](https://www.w3.org/TR/prov-o/), PROV-Dictionary (the three kinds of the PROV-JSON note's Appendix B are unknown record kinds), and validation of PROV-CONSTRAINTS. `unified()` applies Constraints 53 to 55 and a merge that treats an absent formal as unknown except in four positions (the row on absent formals below). | Out of scope for 0.1.0. | `constraint_53_relations_are_pairwise_disjoint`, `constraint_54_keeps_elements_apart_from_eleven_relations`, `constraint_55_entity_and_activity_are_disjoint_and_agents_overlap` (src/unify/tests.rs), `a_section_is_checked_by_name_before_its_body` (src/json/read/tests.rs) |
+| Not implemented: a builder API, an index, query and store, [PROV-JSONLD](https://www.w3.org/submissions/prov-jsonld/), [PROV-XML](https://www.w3.org/TR/prov-xml/), [PROV-O](https://www.w3.org/TR/prov-o/), PROV-Dictionary (the three kinds of the PROV-JSON note's Appendix B are unknown record kinds). `unified()` applies Constraints 53 to 55 and a merge that treats an absent formal as unknown except in four positions (the row on absent formals below). | Out of scope for 0.1.0. | `constraint_53_relations_are_pairwise_disjoint`, `constraint_54_keeps_elements_apart_from_eleven_relations`, `constraint_55_entity_and_activity_are_disjoint_and_agents_overlap` (src/unify/tests.rs), `a_section_is_checked_by_name_before_its_body` (src/json/read/tests.rs) |
 | Extensibility expressions nest to 64 levels, counting expressions and tuples. Deeper nesting is a syntax error. | The limit bounds the recursion on hostile input. | `nesting_is_limited`, `the_limit_is_64_levels_below_the_outermost_expression` (src/provn/extension.rs), `probes_read_as_the_grammar_requires` (extensibility_expressions_64.provn, extensibility_tuples_64.provn, extensibility_expressions_65.provn, extensibility_tuples_65.provn) |
 | Extensibility expressions are parsed under both profiles and left out of the document. `provn::read_report` lists them, one per outermost expression, with the name as written and its line and column. Names inside one are not resolved and literals inside one are not built, except that a time is checked, as the departures above record. The CLI prints one warning on standard error. | Section 5 requires a parser to parse them and lets it ignore them. | `example_46_reads_in_both_forms`, `every_argument_form_reads_unresolved`, `the_name_is_reported_as_written`, `read_and_read_with_drop_the_list`, `extensions_read_inside_bundles_and_before_bundles_under_strict` (src/provn/extension.rs), `corpus_extensibility_expressions_are_reported` (tests/corpus_provn.rs), `ignored_extensibility_expressions_warn_once_on_standard_error` (provkit-cli/tests/cli.rs), `probes_read_as_the_grammar_requires` (extensibility.provn, extensibility_after_bundle.provn) |
 | `Document::unified()` follows Constraints 53 to 55. A relation of the nine kinds in Constraint 53 (`used`, `wasGeneratedBy`, `wasInvalidatedBy`, `wasStartedBy`, `wasEndedBy`, `wasInformedBy`, `wasAttributedTo`, `wasAssociatedWith`, `actedOnBehalfOf`) cannot share an identifier with another of them. An entity, activity or agent cannot share one with those nine, `wasInfluencedBy` or `wasDerivedFrom`. An entity and an activity cannot share one, and an agent may be either. `wasInfluencedBy` and `wasDerivedFrom` may share one with any relation. Records that share an identifier and a kind merge, and `Error::Unification` reports conflicting formals. | ProvToolbox's normal form merges by union. A merge that silently picks a side hides a data error. | `constraint_53_relations_are_pairwise_disjoint`, `constraint_54_keeps_elements_apart_from_eleven_relations`, `constraint_55_entity_and_activity_are_disjoint_and_agents_overlap`, `an_entity_agent_and_activity_under_one_identifier_fail`, `overlapping_kinds_merge_per_kind`, `influence_and_derivation_share_with_any_relation`, `conflicting_times_fail`, `conflicting_names_fail` (src/unify/tests.rs) |
@@ -164,6 +165,82 @@ provkit's PROV-N from `provconvert -infile <original> -compare <provkit's PROV-N
 | `json::read`, `provn::read`, `provn::read_with` and `provn::read_report` ignore one leading UTF-8 byte-order mark. A second mark, or one after whitespace, is an error. | A byte-order mark is an encoding signature, not content. U+FEFF is otherwise a name character. | `a_leading_byte_order_mark_is_ignored`, `a_byte_order_mark_elsewhere_is_not_stripped` (src/json/mod.rs, src/provn/mod.rs), `a_leading_byte_order_mark_is_ignored` (provkit-cli/tests/cli.rs), `read_and_read_with_drop_the_list` (src/provn/extension.rs), `probes_read_as_the_grammar_requires` (bom.provn) |
 | `provkit compare` prints a one-sided record or bundle that PROV-N cannot write, because a namespace IRI holds a character `IRI_REF` forbids, as a heading: the keyword, the identifier, and the first name PROV-N cannot write as `<full IRI>`, ending in `// not valid PROV-N`. A bundle heading reads `bundle <IRI>: // not valid PROV-N`. A name that belongs to an attribute is printed inside `[...]`. The exit code stays 1. `provn::statement` still returns the error. | PROV-JSON can hold such an IRI, and a difference in such a record is still a difference and not a failure with exit code 2. | `compare_marks_records_prov_n_cannot_write` (provkit-cli/tests/cli.rs) |
 | `provkit` reads a file without a `.json` or `.provn` extension, and standard input, as PROV-N when the text starts with `document` followed by whitespace, the end, `//` or `/*`, after leading whitespace and comments. The PROV-N reader reads `document//c` and `document/*c*/` as names, as the departures above record, so such text fails with a syntax error instead of the message that asks for `-f`. | The check sees comments before `document`, and a comment glued to the keyword is rare. | `sniff_skips_whitespace_and_comments` (provkit-cli/src/format.rs) |
+
+## Validation
+
+`provkit::validate` and `provkit validate` decide whether a document is valid
+by PROV-CONSTRAINTS. The table goes through its 56 numbered rules. The code is
+in `provkit/src/validate`, and the tests without a file are in its
+`tests/clauses.rs`. Two more tests cover every rule at once:
+`the_named_statements_cause_the_failure_and_each_is_needed` checks on random
+documents that the statements of a failure are enough for it and that each is
+needed, and `agrees_with_another_validator` compares the verdict with a
+separate validator when one is given (both in `tests/mod.rs`).
+
+Some inferences are not carried out, because they cannot change the verdict.
+The argument is the same for most of them. A failed merge, a cycle and every
+impossibility constraint need certain statements to be *present*; none needs
+one to be absent. If the statement that an inference adds becomes one that is
+already there when its new unknowns are given suitable values, then whatever
+it would take part in, the statement already there takes part in too.
+"Copy" below refers to this argument.
+
+| Clause | Implemented in, or why it cannot change the verdict | Test |
+|---|---|---|
+| Definition 1, identifiers left out | `merge.rs`, `Merge::row`: a new unknown for each | `definition_1_an_identifier_left_out_is_unknown` |
+| Definition 2, attributes left out | Attribute lists are united (section 6.1), so they never fail to merge. Only `prov:type='prov:EmptyCollection'` is read | `definitions_2_and_3_attributes_and_short_forms_mean_the_long_form` |
+| Definition 3, short forms | The model has one form for each kind | `definitions_2_and_3_attributes_and_short_forms_mean_the_long_form` |
+| Definition 4 and Table 3, `-` | `merge.rs`, `Merge::row`: an unknown for an expandable parameter, the constant `-` for the plan of an association and for the activity, generation and usage of a derivation (the last two only without an activity). A mandatory argument left out is a failure of its own | `definition_4_an_expandable_argument_unifies_and_a_constant_one_does_not`, `definition_4_a_mandatory_argument_cannot_be_left_out` |
+| Inference 5, communication gives a generation and a usage | The entity is new and nothing else names it, so its two events only add the path start of the informant, generation, usage, end of the informed activity, which Constraint 35 gives directly | `inferences_5_and_6_order_nothing_beyond_constraint_35` |
+| Inference 6, a generation and a usage give a communication | Its only effect is Constraint 35, and the start of `a1`, the generation, the usage and the end of `a2` are already in that order by 34, 37 and 33 | `inferences_5_and_6_order_nothing_beyond_constraint_35` |
+| Inference 7, entity | `rows.rs`, `Row::events`; `check.rs`, `Check::derive` | `inference_7_a_declared_entity_is_generated` |
+| Inference 8, activity | `rows.rs`, `Row::events`; the times by Constraints 28 and 29 | `inference_8_a_declared_activity_starts_and_ends_at_its_times` |
+| Inferences 9 and 10, trigger | `rows.rs`, `Row::events`; `check.rs`, `for_orders`. The identifier and the time of the generation are new unknowns, so merging it by 24 cannot fail | `inferences_9_and_10_a_trigger_is_generated_by_the_starter` |
+| Inference 11, derivation | `merge.rs`, `Merge::row`: two more rows, which merge like any others | `inference_11_a_derivation_with_an_activity_has_a_usage_and_a_generation` |
+| Inference 12, revision | Adds an `alternateOf`, whose two entities the derivation has already typed | `inferences_12_and_16_to_20_alternates_only_type_their_entities` |
+| Inference 13, attribution | `rows.rs`, `Row::events`: the entity is generated. The activity is new and has no events | `inference_13_an_attributed_entity_is_generated` |
+| Inference 14, delegation | `check.rs`, `for_orders`: both agents under Constraint 47. The plans are new unknowns | `inference_14_both_agents_of_a_delegation_are_associated` |
+| Inference 15, influence | `merge.rs`, `Merge::file_by_id`: relations with one identifier agree on their influencee and influencer. Without an identifier the influence is alone with a new one | `inference_15_a_relation_is_an_influence_under_its_identifier` |
+| Inferences 16 to 18 and 20, alternates | Add only `alternateOf` statements, which merge with nothing and whose entities are typed already | `inferences_12_and_16_to_20_alternates_only_type_their_entities` |
+| Inference 19, transitivity | `check.rs`: a path of specializations counts as one, in the search for cycles (52) and in the order of events, where it passes entities without events (`PASSES`) | `inference_19_specializations_order_past_an_entity_without_events`, `constraint_52_nothing_specializes_itself` |
+| Inference 21, inherited attributes | `check.rs`, `Check::inherit`: a specialization of a declared entity is declared, for 7, 54 and 56 | `inference_21_a_specialization_inherits_the_entity_statement` |
+| Constraint 22 | `merge.rs`, `Merge::file_by_id` | `constraint_22_objects_have_one_description` |
+| Constraint 23 | `merge.rs`, `Merge::file_by_id` | `constraint_23_relations_have_one_description`, `times_are_values` |
+| Constraints 24 to 27 | `merge.rs`, `Merge::file_by_event` | `constraints_24_to_27_name_an_event_once` |
+| Constraints 28 and 29 | `merge.rs`, `Merge::run`, after the rest, because a time determines nothing else | `constraints_28_and_29_an_activity_starts_and_ends_at_its_times` |
+| Constraints 30 to 49 | `check.rs`, `for_orders` states every one. Only 42 is strict, so a document without a derivation has no fault here, and `decides` keeps the edges between starts and generations, which are the only events that a cycle with a strict edge needs (its comment has the argument) | `ends_usages_and_invalidations_decide_nothing` (tests/mod.rs), and for each order: |
+| Constraints 30, 32 to 35 | as above | `constraints_30_to_35_order_the_events_of_an_activity` |
+| Constraint 31 | All starts of an activity are one node | `constraint_31_starts_of_an_activity_are_one_moment` |
+| Constraint 32 | All ends of an activity are one node. An end precedes only ends and invalidations, so it decides nothing | `ends_usages_and_invalidations_decide_nothing` (tests/mod.rs) |
+| Constraints 36 to 38 | as above | `constraints_36_to_40_order_the_events_of_an_entity` |
+| Constraint 39 | All generations of an entity are one node | `constraint_39_generations_of_an_entity_are_one_moment` |
+| Constraint 40 | All invalidations of an entity are one node. An invalidation precedes only invalidations, so it decides nothing | `ends_usages_and_invalidations_decide_nothing` (tests/mod.rs) |
+| Constraints 41 and 42 | as above | `constraints_41_and_42_a_derived_entity_comes_later` |
+| Constraints 43 and 44 | as above | `constraints_43_and_44_a_trigger_exists` |
+| Constraints 45 and 46 | as above | `constraints_45_and_46_a_specialization_lives_within_the_general_entity` |
+| Constraint 47 | as above | `constraint_47_an_associated_agent_overlaps_the_activity` |
+| Constraint 48 | as above | `constraint_48_an_agent_exists_before_what_is_attributed_to_it` |
+| Constraint 49 | as above | `constraint_49_a_responsible_agent_precedes_the_end_of_its_delegate` |
+| Constraint 50 | `rows.rs`, `Row::types`. The type `agent` takes part in no constraint, and `prov:Collection` in none but 56 | `constraints_50_and_55_an_entity_is_not_an_activity` |
+| Constraint 51 | `check.rs`, `Check::derivations_without_activity` | `constraint_51_a_derivation_names_no_event_without_its_activity` |
+| Constraint 52 | `check.rs`, `Check::specialization_cycles` | `constraint_52_nothing_specializes_itself` |
+| Constraints 53 and 54 | `check.rs`, `Check::shared_identifiers` | `constraint_53_nine_relations_do_not_share_an_identifier`, `constraint_54_an_object_is_not_a_relation` |
+| Constraint 55 | `check.rs`, `Check::entity_and_activity` | `constraints_50_and_55_an_entity_is_not_an_activity` |
+| Constraint 56 | `check.rs`, `Check::empty_collections` | `constraint_56_an_empty_collection_has_no_member` |
+| Section 7.2, bundles | `mod.rs`: the top level and each bundle are validated apart, and the names of the bundles have to differ | `section_7_2_instances_are_apart_and_bundles_have_their_own_names` |
+
+Where the text leaves a choice, or a reader may expect another answer:
+
+| Behaviour | Reason | Test |
+|---|---|---|
+| A relation without a mandatory argument, such as `actedOnBehalfOf(ex:ag2, -, ex:a)`, makes a document invalid. The rest of the document is still validated. | Table 3 lists the parameters that can be `-`, and Definition 4 gives no meaning to another. | `definition_4_a_mandatory_argument_cannot_be_left_out` |
+| Two usages of one entity by one activity can have two identifiers or two times. | Constraints 24 to 27 are about generations, invalidations, starts and ends, and no clause is about usages. | `constraints_24_to_27_name_an_event_once` |
+| `wasDerivedFrom(ex:e, ex:e)` alone is valid, and with `entity(ex:e)` it is invalid. | Inference 7 needs the statement: section 2.4 does not extend it to "identifiers that are indirectly referenced". | `inference_7_a_declared_entity_is_generated` |
+| A derivation may share its identifier with one of the nine relations of Constraint 53, if Inference 15 then gives one influence. | Constraint 53 does not list `wasDerivedFrom`. | `inference_15_a_relation_is_an_influence_under_its_identifier` |
+| Times are compared as values, and a time with a zone never equals one without. | The introduction of section 5 says that "distinct URIs or literal values in PROV are assumed to be distinct", and two spellings can be one value. | `times_are_values` |
+| `mentionOf` follows [PROV-LINKS](https://www.w3.org/TR/2013/NOTE-prov-links-20130430/) section 5: a mention is a specialization, and an entity has one mention. `Validator::links(false)` and `--no-links` leave this out, and then a mention never makes a document invalid. | PROV-CONSTRAINTS has no rule about it, and PROV-LINKS is a Note. A failure names the PROV-LINKS rule, so that it cannot be taken for one of the Recommendation. | `prov_links_a_mention_is_a_specialization_and_the_only_one` |
+| Seven files of `corpus/constraints` get another verdict than their name says: `usage-fail1`, `-fail5`, `-fail6`, `-fail7` and `delegation-fail4` are valid, and `delegation-success3` and `-success4` invalid. | The first two rows of this table, and Table 3, which has the activity of a delegation as expandable. | `the_constraints_corpus_gets_the_verdicts_of_its_names` (tests/corpus_constraints.rs) |
+| After a failed merge the other faults are still looked for, with one of the two values. | The text defines no normal form then. The verdict is the same either way. | `the_order_of_statements_does_not_change_the_answer` (tests/mod.rs) |
 
 ## Corpus
 

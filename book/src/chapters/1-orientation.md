@@ -24,9 +24,9 @@ compiled.
 {{#include ../../../provkit/src/lib.rs:modules}}
 ```
 
-Every module in the span above is private except two. `json` and
+Every module in the span above is private except three. `json` and
 `provn` are public, and each sits behind `#[cfg(feature = "...")]` so
-it exists only when its feature is on. A further module, `test_util`, is declared below
+it exists only when its feature is on. `validate` is public in every build. A further module, `test_util`, is declared below
 this list as `pub(crate)` under `#[cfg(test)]`, so it is visible to
 the whole crate and to nothing outside it, and only while tests build.
 
@@ -38,8 +38,9 @@ The private modules are reached through re-exports at the crate root.
 
 The data-model types all come from the root, so `use provkit::{Document,
 Record, QName}` works without knowing which file defines each one. The
-two public modules keep their readers and writers, and `provn` keeps
-`Profile`, so those are spelled `json::read` and `provn::Profile`.
+public modules keep their readers, writers and checks, and `provn` keeps
+`Profile`, so those are spelled `json::read`, `provn::Profile` and
+`validate::validate`.
 `well_known` is a module of names in the `prov:` and `xsd:` [namespaces](../reference/glossary.md#namespace-and-prefix-prov)
 that the `pub use` line for `qname` brings to the root beside `QName`. The block below is a
 doctest the book compiles.
@@ -92,7 +93,7 @@ Cargo skips a `[[test]]` target whose `required-features` are off
 instead of failing to compile it. `cargo test -p provkit
 --no-default-features --features provn` therefore builds the unit
 tests, the doctests and the three `provn` targets, and leaves
-`corpus_json` and `corpus_twins` out.
+`corpus_constraints`, `corpus_json` and `corpus_twins` out.
 
 ### Cargo.toml
 

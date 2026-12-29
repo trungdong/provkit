@@ -929,3 +929,86 @@ fn a_utf16_file_gets_a_hint() {
         other.display()
     ));
 }
+
+const INVALID: &str = "document\nprefix ex <http://example.org/>\n\
+    entity(ex:e)\nwasDerivedFrom(ex:e, ex:e)\nendDocument\n";
+
+fn validate(flags: &[&str], files: &[&Path]) -> Assert {
+    provkit().arg("validate").args(flags).args(files).assert()
+}
+
+#[test]
+fn validate_exits_0_1_or_2() {
+    let dir = scratch("validate_exits_0_1_or_2");
+    let good = write(&dir, "good.provn", PROVN);
+    let bad = write(&dir, "bad.provn", INVALID);
+    let broken = write(&dir, "broken.provn", "document\nentity(\nendDocument\n");
+    validate(&[], &[&good])
+        .code(0)
+        .stdout(format!("{}: valid\n", good.display()));
+    validate(&[], &[&bad, &good]).code(1).stdout(
+        predicate::str::contains(format!("{}: invalid: 1 problem", bad.display()))
+            .and(predicate::str::contains("Constraint 42"))
+            .and(predicate::str::contains(
+                "wasDerivedFrom(ex:e, ex:e, -, -, -)",
+            ))
+            .and(predicate::str::contains(format!(
+                "{}: valid",
+                good.display()
+            ))),
+    );
+    // A file that cannot be read does not stop the others.
+    validate(&[], &[&broken, &bad])
+        .code(2)
+        .stderr(predicate::str::contains("broken.provn"))
+        .stdout(predicate::str::contains("invalid: 1 problem"));
+    validate(&[], &[&dir.join("absent.provn")]).code(2);
+    validate(&[], &[]).code(2);
+}
+
+#[test]
+fn validate_prints_json_with_the_file_names() {
+    let dir = scratch("validate_prints_json_with_the_file_names");
+    let good = write(&dir, "good.provn", PROVN);
+    let bad = write(&dir, "bad.provn", INVALID);
+    let assert = validate(&["--json"], &[&good, &bad]).code(1);
+    let json: serde_json::Value = serde_json::from_str(&stdout(&assert)).unwrap();
+    assert_eq!(json.as_array().unwrap().len(), 2);
+    assert_eq!(json[0]["file"], good.to_str().unwrap());
+    assert_eq!(json[0]["valid"], true);
+    assert_eq!(json[1]["valid"], false);
+    assert_eq!(json[1]["failures"][0]["rule"]["number"], 42);
+}
+
+#[test]
+fn validate_reads_standard_input_once() {
+    let run = |args: &[&str]| {
+        let mut command = provkit();
+        command.arg("validate").args(args).write_stdin(INVALID);
+        command.assert()
+    };
+    run(&["-"])
+        .code(1)
+        .stdout(predicate::str::starts_with("<stdin>: invalid"));
+    run(&["-f", "json", "-"]).code(2);
+    run(&["-", "-"])
+        .code(2)
+        .stderr(predicate::str::contains("only once"));
+}
+
+#[test]
+fn validate_limits_the_problems_and_can_leave_out_prov_links() {
+    let dir = scratch("validate_limits_the_problems_and_can_leave_out_prov_links");
+    let text = "document\nprefix ex <http://example.org/>\n\
+        mentionOf(ex:e, ex:e1, ex:b)\nmentionOf(ex:e, ex:e2, ex:b)\n\
+        mentionOf(ex:f, ex:f, ex:b)\nendDocument\n";
+    let file = write(&dir, "mentions.provn", text);
+    validate(&[], &[&file])
+        .code(1)
+        .stdout(predicate::str::contains("2 problems"));
+    validate(&["--max", "1"], &[&file]).code(1).stdout(
+        predicate::str::contains("invalid: at least 1 problem\n")
+            .and(predicate::str::contains("\n2. ").not()),
+    );
+    validate(&["--no-links"], &[&file]).code(0);
+}

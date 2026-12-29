@@ -1,6 +1,6 @@
 [package]
 name = "provkit-cli"
-description = "Command-line tool to convert and compare W3C PROV documents"
+description = "Command-line tool to convert, compare and validate W3C PROV documents"
 keywords = ["provenance", "prov", "w3c", "prov-n", "prov-json"]
 categories = ["command-line-utilities"]
 readme = "../README.md"
@@ -36,6 +36,7 @@ anyhow.workspace = true
 [dev-dependencies]
 assert_cmd.workspace = true
 predicates.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true
