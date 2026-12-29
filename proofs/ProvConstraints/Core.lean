@@ -115,6 +115,20 @@ theorem WF.association (h : WF s) (hr : s.rel = .wasAssociatedWith) :
   · exact h.2
 end
 
+theorem WF.length {s : Stmt} (h : WF s) : s.args.length = s.rel.arity := by
+  rcases h with h | ⟨hr, _, _, _, _, _, _, h, _⟩ | ⟨hr, _, _, _, _, h, _⟩
+  · exact h.2.2.1
+  · rw [h, hr]; rfl
+  · rw [h, hr]; rfl
+
+theorem eq_of_zip {α : Type} : ∀ {l m : List α}, l.length = m.length → (∀ p ∈ l.zip m, p.1 = p.2) →
+    l = m
+  | [], [], _, _ => rfl
+  | a :: l, b :: m, hl, h => by
+    have h1 : a = b := h (a, b) (by simp)
+    have h2 : l = m := eq_of_zip (by simpa using hl) fun p hp => h p (by simp [hp])
+    rw [h1, h2]
+
 /-- The substitution keeps terms different from the placeholder. -/
 def Subst.NonPh (S : Subst) : Prop := ∀ x, x ≠ .ph → S.app x ≠ .ph
 

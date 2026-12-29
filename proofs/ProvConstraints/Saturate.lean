@@ -161,20 +161,6 @@ theorem Sk.sat {r : Rel} {l : List Dom} (h : Sk B r l) : (saturation B).stmt r l
 
 /-! ## Keys and uniqueness in `B` -/
 
-theorem WF.length {s : Stmt} (h : WF s) : s.args.length = s.rel.arity := by
-  rcases h with h | ⟨hr, _, _, _, _, _, _, h, _⟩ | ⟨hr, _, _, _, _, h, _⟩
-  · exact h.2.2.1
-  · rw [h, hr]; rfl
-  · rw [h, hr]; rfl
-
-theorem eq_of_zip {α : Type} : ∀ {l m : List α}, l.length = m.length → (∀ p ∈ l.zip m, p.1 = p.2) →
-    l = m
-  | [], [], _, _ => rfl
-  | a :: l, b :: m, hl, h => by
-    have h1 : a = b := h (a, b) (by simp)
-    have h2 : l = m := eq_of_zip (by simpa using hl) fun p hp => h p (by simp [hp])
-    rw [h1, h2]
-
 theorem Ready.key (hB : Ready B) {r : Rel} {id : Term} {as bs : List Term} (h : B.In r (id :: as))
     (h' : B.In r (id :: bs)) (hr : r ∈ Spec.keyRelations := by decide) : as = bs := by
   obtain ⟨A, h⟩ := h
