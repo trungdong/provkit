@@ -1,0 +1,9 @@
+name = "prov-constraints"
+defaultTargets = ["ProvConstraints", "provcheck"]
+
+[[lean_lib]]
+name = "ProvConstraints"
+
+[[lean_exe]]
+name = "provcheck"
+root = "Main"

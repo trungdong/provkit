@@ -1,0 +1,5 @@
+document
+prefix ex <http://example.org/>
+entity(ex:e)
+wasDerivedFrom(ex:e,ex:e)
+endDocument
