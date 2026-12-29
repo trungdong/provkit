@@ -92,8 +92,10 @@ fn the_named_statements_cause_the_failure_and_each_is_needed() {
 
 #[test]
 fn deleting_the_named_statements_ends_in_a_valid_document() {
+    let (mut most, mut total, mut broken) = (0, 0, 0);
     for (seed, document) in documents(6_000..8_000) {
         let mut left = part(&document, Instance::TopLevel, |_| true);
+        let mut rounds = 0;
         loop {
             let report = unlimited().validate(&left);
             if report.is_valid() {
@@ -105,9 +107,21 @@ fn deleting_the_named_statements_ends_in_a_valid_document() {
                 .flat_map(|f| f.statements.iter().copied())
                 .collect();
             assert!(!named.is_empty(), "seed {seed}");
+            rounds += 1;
             left = part(&left, Instance::TopLevel, |n| !named.contains(&n));
         }
+        most = most.max(rounds);
+        total += rounds;
+        broken += usize::from(rounds > 0);
     }
+    // One round is enough for nearly all of them, because a report names
+    // every independent fault. A second is for a fault that a failed merge
+    // or a shorter cycle hid.
+    assert!(most <= 3, "{most} rounds");
+    assert!(
+        broken > 800 && total <= broken + broken / 50,
+        "{total} of {broken}"
+    );
 }
 
 #[test]
@@ -200,10 +214,9 @@ fn ends_usages_and_invalidations_decide_nothing() {
 }
 
 #[test]
-fn large_documents_of_many_shapes_take_linear_time() {
-    // On the small stack of a test thread, so recursion over the data would
-    // overflow, and with work that is quadratic in the size this would take
-    // hours.
+fn large_documents_of_many_shapes_get_their_verdict() {
+    // This guards the verdicts and, on the small stack of a test thread, that
+    // nothing recurses over the data. `timings` measures the time.
     for (name, valid, build) in shapes::all(40_000) {
         let report = validate(&build());
         assert_eq!(report.is_valid(), valid, "{name}");

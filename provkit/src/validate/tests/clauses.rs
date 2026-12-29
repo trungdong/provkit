@@ -1074,6 +1074,55 @@ fn prov_links_a_mention_is_a_specialization_and_the_only_one() {
 }
 
 #[test]
+fn a_mention_without_a_bundle_breaks_a_rule_of_prov_links() {
+    let mut document = read("mentionOf(ex:e, ex:e1, ex:b1)");
+    let crate::Record::Mention(mention) = &mut document.records[0] else {
+        panic!("{document:?}");
+    };
+    mention.bundle = None;
+    let failures = unlimited().validate(&document).failures;
+    assert_eq!(failures.len(), 1);
+    assert_eq!(failures[0].rule, Rule::MentionArguments);
+    assert!(failures[0].rule.is_link());
+    assert!(matches!(failures[0].cause, Cause::MissingArgument { .. }));
+    assert!(Validator::new().links(false).validate(&document).is_valid());
+}
+
+#[test]
+fn names_are_one_when_their_iris_are() {
+    let long = "x".repeat(200);
+    for tail in ["ab", long.as_str()] {
+        let mut document =
+            read("wasGeneratedBy(ex:g; ex:e1, -, -) wasGeneratedBy(ex:g; ex:e2, -, -)");
+        let split = |at: usize| {
+            let namespace = format!("http://example.org/{}", &tail[..at]);
+            crate::QName::new(&namespace, &tail[at..]).unwrap()
+        };
+        let mut names = [split(0), split(1)].into_iter();
+        for record in &mut document.records {
+            let crate::Record::Generation(generation) = record else {
+                panic!("{record:?}");
+            };
+            generation.id = names.next();
+        }
+        let failures = unlimited().validate(&document).failures;
+        assert_eq!(failures.len(), 1, "{tail}");
+        assert_eq!(failures[0].rule, Rule::Constraint(23));
+        // And another name of the same length is another name.
+        if let crate::Record::Generation(generation) = &mut document.records[1] {
+            generation.id = Some(
+                crate::QName::new(
+                    "http://example.org/",
+                    &tail.replace('b', "c").replacen('x', "y", 1),
+                )
+                .unwrap(),
+            );
+        }
+        assert!(unlimited().validate(&document).is_valid(), "{tail}");
+    }
+}
+
+#[test]
 fn all_independent_failures_are_reported_up_to_the_limit() {
     let one = "entity(ex:eN) wasDerivedFrom(ex:eN, ex:eN) activity(ex:xN) entity(ex:xN) ";
     let body = repeated(30, |i| one.replace('N', &i.to_string()));

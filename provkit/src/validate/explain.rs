@@ -245,10 +245,11 @@ impl<'c, 'a> Explainer<'c, 'a> {
                 let kind = self.row(*row).kind;
                 draft.statements.insert(self.record(*row));
                 let argument = Row::argument(kind, *position).expect("an argument position");
-                (
-                    Rule::Definition(4),
-                    Cause::MissingArgument { kind, argument },
-                )
+                let rule = match kind {
+                    Kind::Mention => Rule::MentionArguments,
+                    _ => Rule::Definition(4),
+                };
+                (rule, Cause::MissingArgument { kind, argument })
             }
             Fault::NoActivity { row } => {
                 draft.statements.insert(self.record(*row));

@@ -35,7 +35,9 @@ struct Iri<'a> {
 }
 
 impl<'a> Iri<'a> {
-    /// The hash is keyed at random, so names cannot be chosen to collide.
+    /// The hash is keyed at random where the platform has a source of
+    /// randomness, and then names cannot be chosen to collide. Without one,
+    /// as on `wasm32-unknown-unknown`, the keys can be guessed.
     fn new(name: &'a QName, keys: &RandomState) -> Self {
         // In one buffer, so that the hash does not depend on where the name
         // is split.

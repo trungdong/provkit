@@ -109,7 +109,7 @@ impl Validator {
 
     /// Whether `mentionOf` follows the rules of
     /// [PROV-LINKS](https://www.w3.org/TR/2013/NOTE-prov-links-20130430/)
-    /// section 5, which is the default. PROV-CONSTRAINTS itself has no rule
+    /// sections 2 and 5, which is the default. PROV-CONSTRAINTS itself has no rule
     /// for it, so with `false` a mention never makes a document invalid.
     #[must_use]
     pub fn links(mut self, apply: bool) -> Self {

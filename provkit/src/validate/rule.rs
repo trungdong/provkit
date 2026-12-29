@@ -79,6 +79,8 @@ pub enum Rule {
     Constraint(u8),
     /// Section 7.2: the bundles of a document have different identifiers.
     DistinctBundles,
+    /// PROV-LINKS section 2: a mention names two entities and a bundle.
+    MentionArguments,
     /// PROV-LINKS section 5: a mention is a specialization.
     MentionSpecialization,
     /// PROV-LINKS section 5: an entity is the subject of one mention.
@@ -95,6 +97,16 @@ impl Rule {
         }
     }
 
+    /// Whether the rule is of PROV-LINKS, a Note, and not of
+    /// PROV-CONSTRAINTS.
+    #[must_use]
+    pub fn is_link(self) -> bool {
+        matches!(
+            self,
+            Rule::MentionArguments | Rule::MentionSpecialization | Rule::UniqueMention
+        )
+    }
+
     /// The clause's name in its specification, such as `unique-generation`.
     #[must_use]
     pub fn name(self) -> &'static str {
@@ -104,6 +116,7 @@ impl Rule {
                 .copied()
                 .unwrap_or_default(),
             Rule::DistinctBundles => "bundle-constraints",
+            Rule::MentionArguments => "term-mention",
             Rule::MentionSpecialization => "mention-specialization-inference",
             Rule::UniqueMention => "unique-mention",
         }
@@ -113,7 +126,7 @@ impl Rule {
     #[must_use]
     pub fn url(self) -> String {
         let document = match self {
-            Rule::MentionSpecialization | Rule::UniqueMention => LINKS,
+            _ if self.is_link() => LINKS,
             _ => CONSTRAINTS,
         };
         format!("{document}#{}", self.name())
@@ -129,7 +142,7 @@ impl fmt::Display for Rule {
             Rule::Inference(n) => write!(f, "Inference {n}"),
             Rule::Constraint(n) => write!(f, "Constraint {n}"),
             Rule::DistinctBundles => f.write_str("section 7.2"),
-            Rule::MentionSpecialization | Rule::UniqueMention => {
+            Rule::MentionArguments | Rule::MentionSpecialization | Rule::UniqueMention => {
                 write!(f, "PROV-LINKS {}", self.name())
             }
         }

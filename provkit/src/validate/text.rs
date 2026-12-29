@@ -116,10 +116,7 @@ impl fmt::Display for FailureText<'_> {
         }
         write!(f, "\n   Rule: {}", failure.rule)?;
         // The rules of PROV-LINKS have no number, only the name.
-        if !matches!(
-            failure.rule,
-            Rule::MentionSpecialization | Rule::UniqueMention
-        ) {
+        if !failure.rule.is_link() {
             write!(f, ", {}", failure.rule.name())?;
         }
         write!(f, " <{}>", failure.rule.url())?;
