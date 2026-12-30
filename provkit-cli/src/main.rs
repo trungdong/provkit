@@ -2,6 +2,7 @@
 
 mod compare;
 mod format;
+mod validate;
 
 use std::fs;
 use std::io::{self, Read as _, Write};
@@ -14,8 +15,9 @@ use provkit::{Document, json, provn};
 
 use compare::CompareArgs;
 use format::Format;
+use validate::ValidateArgs;
 
-/// Convert and compare W3C PROV documents.
+/// Convert, compare and validate W3C PROV documents.
 #[derive(Parser)]
 #[command(name = "provkit", version, about)]
 struct Cli {
@@ -45,6 +47,17 @@ enum Command {
     /// Exit codes: 0 when the documents are equal (nothing is printed), 1
     /// when they differ, 2 on any error.
     Compare(CompareArgs),
+    /// Check documents against the W3C PROV-CONSTRAINTS and explain each
+    /// problem.
+    ///
+    /// The top level and each bundle are checked on their own. Every problem
+    /// names the rule it breaks and the statements that cause it, numbered
+    /// from 1 in the top level or their bundle. A mentionOf statement
+    /// follows the rules of PROV-LINKS.
+    ///
+    /// Exit codes: 0 when every document is valid, 1 when one is invalid, 2
+    /// on any error, such as a file that cannot be read.
+    Validate(ValidateArgs),
 }
 // ANCHOR_END: command
 
@@ -71,17 +84,23 @@ fn main() -> ExitCode {
     let result = match cli.command {
         Command::Convert(args) => convert(&args).map(|()| ExitCode::SUCCESS),
         Command::Compare(args) => compare::run(&args),
+        Command::Validate(args) => validate::run(&args),
     };
     match result {
         Ok(code) => code,
         Err(e) => {
-            // A closed standard error leaves the exit code as it is.
-            let _ = writeln!(io::stderr(), "provkit: {e:#}");
+            report_error(&e);
             ExitCode::from(2)
         }
     }
 }
 // ANCHOR_END: main
+
+/// Prints `error` on standard error.
+fn report_error(error: &anyhow::Error) {
+    // A closed standard error leaves the exit code as it is.
+    let _ = writeln!(io::stderr(), "provkit: {error:#}");
+}
 
 /// How the tool names `path` in a message: `<stdin>` for `-`.
 fn shown(path: &Path) -> String {

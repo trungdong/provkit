@@ -171,7 +171,9 @@ constant list of the files whose failing formal is present on one
 side only and another pairing each other failing file with its cause.
 Those five files hold a relation without a mandatory party. They are
 listed in `excluded_constraints.tsv`, and the test checks that each
-fails to read.
+fails to read. `corpus_constraints.rs` validates the same files with
+[`validate`](../api/provkit/validate/index.html), compares each verdict with
+the one in the file's name, and lists the seven that differ.
 The last test in the file reads the first Rust block of both READMEs
 with `include_str!` and asserts they are the same text, and lives in
 this file because the root README is not in the packaged crate. The

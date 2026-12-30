@@ -1,0 +1,43 @@
+# The Python and browser packages. This is a workspace of its own, so that
+# `cargo --workspace` in the repository root neither builds PyO3 nor meets the
+# exported functions that `unsafe_code = "forbid"` refuses there.
+[workspace]
+resolver = "3"
+members = ["core", "python", "wasm"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/trungdong/provkit"
+authors = ["Trung Dong Huynh <trungdong@donggiang.com>"]
+publish = false
+
+[workspace.dependencies]
+provkit = { path = "../provkit" }
+provkit-bindings-core = { path = "core" }
+indexmap = { version = "2", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+must_use_candidate = "allow"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+
+# `cargo build --profile wasm`: small before fast.
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+panic = "abort"

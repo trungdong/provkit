@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- `provkit::validate`, which decides whether a document is valid by
+  [PROV-CONSTRAINTS](https://www.w3.org/TR/2013/REC-prov-constraints-20130430/)
+  and explains each failure by its rule and the statements that cause it, and
+  `provkit validate`, which does so for files. The section on validation in
+  [CONFORMANCE.md](https://github.com/trungdong/provkit/blob/main/CONFORMANCE.md)
+  goes through the rules.
+
 ## [0.1.0] - 2026-11-25
 
 The first release.

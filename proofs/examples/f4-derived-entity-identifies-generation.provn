@@ -1,0 +1,6 @@
+document
+prefix ex <http://example.org/>
+entity(ex:e1)
+specializationOf(ex:g,ex:e1)
+wasGeneratedBy(ex:g;ex:e,ex:a,-)
+endDocument

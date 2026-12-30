@@ -1,0 +1,30 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "provkit"
+description = "Validates W3C PROV records, PROV-JSON or PROV-N, against PROV-CONSTRAINTS"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT OR Apache-2.0"
+dynamic = ["version"]
+classifiers = [
+    "Private :: Do Not Upload",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/trungdong/provkit"
+
+[project.optional-dependencies]
+test = ["pytest", "prov"]
+
+[tool.maturin]
+python-source = "python"
+module-name = "provkit._provkit"
+
+[tool.pytest.ini_options]
+addopts = "--doctest-modules python tests"

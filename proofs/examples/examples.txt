@@ -1,0 +1,35 @@
+document	f0-self-derivation.provn
+entity	ihttp://example.org/e
+wasDerivedFrom	-	ihttp://example.org/e	ihttp://example.org/e	-	-	-
+document	f1-derived-entity-has-generation.provn
+entity	ihttp://example.org/e1
+wasDerivedFrom	-	ihttp://example.org/e2	ihttp://example.org/e3	-	-	-
+wasDerivedFrom	-	ihttp://example.org/e3	ihttp://example.org/e2	-	-	-
+specializationOf	ihttp://example.org/e2	ihttp://example.org/e1
+specializationOf	ihttp://example.org/e3	ihttp://example.org/e1
+document	f2-control-declared.provn
+entity	ihttp://example.org/e2
+wasGeneratedBy	ihttp://example.org/g1	ihttp://example.org/e1	-	-
+wasGeneratedBy	ihttp://example.org/g3	ihttp://example.org/e3	-	-
+wasDerivedFrom	-	ihttp://example.org/e1	ihttp://example.org/e3	-	-	-
+specializationOf	ihttp://example.org/e3	ihttp://example.org/e2
+specializationOf	ihttp://example.org/e2	ihttp://example.org/e1
+document	f2-specialization-through-eventless.provn
+wasGeneratedBy	ihttp://example.org/g1	ihttp://example.org/e1	-	-
+wasGeneratedBy	ihttp://example.org/g3	ihttp://example.org/e3	-	-
+wasDerivedFrom	-	ihttp://example.org/e1	ihttp://example.org/e3	-	-	-
+specializationOf	ihttp://example.org/e3	ihttp://example.org/e2
+specializationOf	ihttp://example.org/e2	ihttp://example.org/e1
+document	f3-influence-key-derivation.provn
+wasDerivedFrom	ihttp://example.org/i	ihttp://example.org/e	ihttp://example.org/e1	-	-	-
+wasAttributedTo	ihttp://example.org/i	ihttp://example.org/e	ihttp://example.org/ag
+document	f3-influence-key.provn
+wasGeneratedBy	ihttp://example.org/i	ihttp://example.org/e	ihttp://example.org/a	-
+wasInfluencedBy	ihttp://example.org/i	ihttp://example.org/x	ihttp://example.org/y
+document	f4-derived-entity-identifies-generation.provn
+entity	ihttp://example.org/e1
+wasGeneratedBy	ihttp://example.org/g	ihttp://example.org/e	ihttp://example.org/a	-
+specializationOf	ihttp://example.org/g	ihttp://example.org/e1
+document	v1-undeclared-derivation-cycle.provn
+wasDerivedFrom	-	ihttp://example.org/a	ihttp://example.org/b	-	-	-
+wasDerivedFrom	-	ihttp://example.org/b	ihttp://example.org/a	-	-	-

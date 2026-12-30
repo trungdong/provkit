@@ -1,0 +1,5 @@
+document
+prefix ex <http://example.org/>
+wasInfluencedBy(ex:i;ex:x,ex:y)
+wasGeneratedBy(ex:i;ex:e,ex:a,-)
+endDocument

@@ -1,0 +1,5 @@
+document
+prefix ex <http://example.org/>
+wasAttributedTo(ex:i;ex:e,ex:ag)
+wasDerivedFrom(ex:i;ex:e,ex:e1)
+endDocument
